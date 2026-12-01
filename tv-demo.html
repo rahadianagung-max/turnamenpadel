@@ -275,7 +275,7 @@ function standHtml(){
   const out = state.data.categories.map(c=>{
     if(!c.groups || !c.groups.some(g=>g.standings.length)) return "";
     const N=c.advancersPerGroup||0, split=String(c.format||"").toUpperCase()==="SPLIT";
-    const rankNote = "Ranked by: most wins → head-to-head → point difference → points for → points against";
+    const rankNote = "Ranked by: most wins → head-to-head (2-way) → game-win % (3+-way) → PD → PF → PA";
     const advText = split ? `Rank 1${N>1?`–${N}`:""} → Championship Bracket · Rank ${N+1}+ → Prospect Bracket` : (N?`Top ${N} advance`:"");
     const cap = `${advText ? advText + " · " : ""}${rankNote}`;
     const cols = colsFor(c.groups.length);
@@ -399,7 +399,7 @@ function winnersHtml(fin){
 }
 function capFor(c){
   const N=c.advancersPerGroup||0, split=String(c.format||"").toUpperCase()==="SPLIT";
-  const rankNote="Ranked by: most wins → head-to-head → point difference → points for → points against";
+  const rankNote="Ranked by: most wins → head-to-head (2-way) → game-win % (3+-way) → PD → PF → PA";
   const advText = split ? `Rank 1${N>1?`–${N}`:""} → Championship Bracket · Rank ${N+1}+ → Prospect Bracket` : (N?`Top ${N} advance`:"");
   return `${advText?advText+" · ":""}${rankNote}`;
 }

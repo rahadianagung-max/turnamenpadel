@@ -615,9 +615,9 @@ function renderStandings(cat){
   const split = String(cat.format||"").toUpperCase()==="SPLIT";
   const pts = String(cat.rankMode||"wins")==="points";
   const rankNote = pts
-    ? "Ranked by: points (win 3 · draw 1 · loss 0) → head-to-head → point difference → points for → points against"
-    : "Ranked by: most wins → head-to-head → point difference → points for → points against";
-  const decLabel = { h2h:"head-to-head", pd:"point difference (PD)", pf:"points for (PF)", pa:"points against (PA)" };
+    ? "Ranked by: points (win 3 · draw 1 · loss 0) → head-to-head (2-way) → game-win % (3+-way) → PD → PF → PA"
+    : "Ranked by: most wins → head-to-head (2-way) → game-win % (3+-way) → PD → PF → PA";
+  const decLabel = { h2h:"head-to-head", gpct:"game-win %", pd:"point difference (PD)", pf:"points for (PF)", pa:"points against (PA)" };
   const groupsHtml = cat.groups.map(g=>{
     const denom = Math.max(1,(g.standings.length||1)-1);
     // Which stat columns acted as a tie-breaker anywhere in this group (so we can

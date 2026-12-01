@@ -4129,8 +4129,8 @@ const WIN_PTS = 3, DRAW_PTS = 1;
 function pointsOf(s) { return (s.wins || 0) * WIN_PTS + (s.draws || 0) * DRAW_PTS; }
 function normRankMode(m) { return String(m || "").toLowerCase().trim() === "points" ? "points" : "wins"; }
 // Standings for one group. `mode`:
-//   "wins"   (default) → peringkat: jumlah MENANG → head-to-head (menang) → PD → PF → PA
-//   "points" (3-1-0)   → peringkat: POIN → head-to-head (poin) → PD → PF → PA
+//   "wins"   (default) → peringkat: jumlah MENANG → [seri 2: head-to-head] / [seri 3+: % game] → PD → PF → PA
+//   "points" (3-1-0)   → peringkat: POIN → [seri 2: head-to-head] / [seri 3+: % game] → PD → PF → PA
 // `wins`, `draws`, `losses`, `gf/ga/gd`, dan `points` selalu dihitung; hanya kunci
 // pengurutan yang berubah, jadi mode "wins" identik dengan perilaku lama.
 function computeGroupStandings(matches, entrantIds, mode) {
@@ -4159,13 +4159,22 @@ function computeGroupStandings(matches, entrantIds, mode) {
     return v;
   }
   const key = (s) => pointsMode ? s.points : s.wins;
+  // % game kemenangan = game menang / total game (gf/(gf+ga)) — dipakai saat seri 3+ (dokumen "Ketiga").
+  const gpct = (s) => { const t = s.gf + s.ga; return t > 0 ? s.gf / t : 0; };
   const arr = Object.values(st);
   arr.forEach((s) => { s.gd = s.gf - s.ga; s.points = pointsOf(s); });
   arr.sort((x, y) => {
     if (key(y) !== key(x)) return key(y) - key(x);
     const subset = new Set(arr.filter((s) => key(s) === key(x)).map((s) => s.entrantId));
-    const hx = h2h(x.entrantId, subset), hy = h2h(y.entrantId, subset);
-    if (hy !== hx) return hy - hx;
+    if (subset.size === 2) {
+      // Seri 2 peserta → head-to-head (dokumen: "Kedua").
+      const hx = h2h(x.entrantId, subset), hy = h2h(y.entrantId, subset);
+      if (hy !== hx) return hy - hx;
+    } else if (subset.size >= 3) {
+      // Seri 3+ peserta → % game kemenangan (dokumen: "Ketiga"; %set tak tersedia karena 1 skor/match).
+      const gx = gpct(x), gy = gpct(y);
+      if (gy !== gx) return gy - gx;
+    }
     if (y.gd !== x.gd) return y.gd - x.gd;   // PD (game difference)
     if (y.gf !== x.gf) return y.gf - x.gf;   // PF (games for)
     return x.ga - y.ga;                       // PA (games against, lower is better)
@@ -4197,10 +4206,9 @@ function computeGroupStandings(matches, entrantIds, mode) {
       else if (a.ga !== b.ga) { a.tieBreak = b.tieBreak = "pa"; }
       else { a.tieBreak = b.tieBreak = "same"; }
     } else {
-      // 3+ way: the first criterion in [h2h, PD, PF, PA] that is not identical
-      // across the whole cluster is the effective decider.
+      // 3+ way (dokumen "Ketiga"): % game kemenangan dulu, lalu PD/PF/PA.
       let crit = "same";
-      if (!allSame(cl.map((s) => h2h(s.entrantId, ids)))) crit = "h2h";
+      if (!allSame(cl.map((s) => gpct(s)))) crit = "gpct";
       else if (!allSame(cl.map((s) => s.gd))) crit = "pd";
       else if (!allSame(cl.map((s) => s.gf))) crit = "pf";
       else if (!allSame(cl.map((s) => s.ga))) crit = "pa";

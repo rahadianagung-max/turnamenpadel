@@ -2658,7 +2658,7 @@ async function publishArchived(){
 }
 // Translate the backend's tie-break annotation into Indonesian for the warning.
 function tieBreakLabel(tb){
-  return ({ h2h:"head-to-head", pd:"selisih poin (PD)", pf:"poin masuk (PF)",
+  return ({ h2h:"head-to-head", gpct:"% game menang", pd:"selisih poin (PD)", pf:"poin masuk (PF)",
     pa:"poin kemasukan (PA)", same:"tidak ada pemisah" })[tb] || tb || "—";
 }
 // Scan every category in the (live) event for standings ties that decide an
