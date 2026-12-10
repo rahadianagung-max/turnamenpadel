@@ -2499,19 +2499,20 @@ async function tListEvents(params = {}) {
 }
 
 // ---- Panel Panitia (no-login committee dashboard) ----
-// Random token so the panel URL is not guessable (it bundles control links).
-function panitiaRandToken(n) {
-  const c = "abcdefghijkmnpqrstuvwxyz23456789"; // no ambiguous 0/o/1/l
-  let s = ""; for (let i = 0; i < n; i++) s += c[Math.floor(Math.random() * c.length)];
-  return s;
+// Stateless, non-guessable link: "<slug>-<6 chars of HMAC(eventId)>". No storage,
+// so it works on the Supabase shim (the Settings tab isn't mapped there) and the
+// link stays stable per event. The HMAC secret keeps the suffix from being guessed.
+function panitiaSecret() {
+  return process.env.SUPABASE_SERVICE_KEY || process.env.GOOGLE_PRIVATE_KEY || process.env.GOOGLE_SHEET_ID || "tp-panitia-fallback";
 }
-async function readPanitiaTokens(sheets) {
-  try {
-    const st = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: "Settings!A2:B" });
-    return (st.data.values || []).filter((r) => String(r[0] || "").startsWith("panitia_"));
-  } catch (e) { return []; }
+function panitiaMakeToken(eventId, slug) {
+  const crypto = require("crypto");
+  const dig = crypto.createHmac("sha256", panitiaSecret()).update("panitia:" + String(eventId)).digest();
+  const abc = "abcdefghijkmnpqrstuvwxyz23456789"; // no ambiguous 0/o/1/l
+  let suffix = ""; for (let i = 0; i < 6; i++) suffix += abc[dig[i] % abc.length];
+  return slug + "-" + suffix;
 }
-// GET /api/panitia/ensure/<eventId> → mint (or return) the committee link for an event.
+// GET /api/panitia/ensure/<eventId> → return the committee link for an event.
 async function panitiaEnsure(eventId) {
   eventId = String(eventId || "").trim();
   if (!eventId) return respond(400, { error: "eventId required" });
@@ -2521,14 +2522,7 @@ async function panitiaEnsure(eventId) {
   const row = (evRes.data.values || []).find((x) => x[0] === eventId);
   if (!row) return respond(404, { error: "Event not found" });
   const slug = String(row[22] || "").trim() || eventSlugify(row[1]);
-  const existing = await readPanitiaTokens(sheets);
-  let token = "";
-  const mine = existing.find((r) => r[0] === "panitia_" + eventId);
-  if (mine) token = String(mine[1] || "").trim();
-  if (!token) {
-    token = slug + "-" + panitiaRandToken(6);
-    await setSetting({ key: "panitia_" + eventId, value: token });
-  }
+  const token = panitiaMakeToken(eventId, slug);
   return respond(200, { token, slug, url: "/panitia/" + token });
 }
 // GET /api/panitia/<token> → resolve token to a public, read-only event summary.
@@ -2537,13 +2531,15 @@ async function panitiaData(token) {
   if (!token) return respond(400, { error: "token required" });
   const sheets = getSheets();
   await ensureTabs(sheets);
-  const toks = await readPanitiaTokens(sheets);
-  const hit = toks.find((r) => String(r[1] || "").trim() === token);
-  if (!hit) return respond(404, { error: "Panel tidak ditemukan atau link sudah diganti." });
-  const eventId = String(hit[0]).slice("panitia_".length);
   const evRes = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: `${TABS.t_events}!A2:W` });
-  const x = (evRes.data.values || []).find((e) => e[0] === eventId);
-  if (!x) return respond(404, { error: "Event not found" });
+  const rows = evRes.data.values || [];
+  let x = null;
+  for (const r of rows) {
+    const s = String(r[22] || "").trim() || eventSlugify(r[1]);
+    if (panitiaMakeToken(r[0], s) === token) { x = r; break; }
+  }
+  if (!x) return respond(404, { error: "Panel tidak ditemukan atau link sudah diganti." });
+  const eventId = x[0];
   const slug = String(x[22] || "").trim() || eventSlugify(x[1]);
   const numCourts = parseInt(x[5]) || 0;
   let categories = 0, pairs = 0;
