@@ -381,6 +381,7 @@
     </div>
     <div class="who" id="whoBox">
       <a id="navCourts" class="btn btn-ghost btn-sm" style="text-decoration:none;" href="/scorerdesk" target="_blank" rel="noopener" title="Scorer Desk: enter & revise scores, edit names, manage schedule">🎾 Scorer Desk</a>
+      <button type="button" class="btn btn-ghost btn-sm" id="navPanitia" onclick="openPanitia()" title="Panel Panitia: semua link operasional (TV, OOP, scorer desk, wasit per court) untuk dibagikan ke tim panitia — tanpa login">📋 Panel Panitia</button>
       <button type="button" class="btn btn-ghost btn-sm" id="clashCheckBtn" onclick="runClashCheck()" title="Scan seluruh jadwal event: bentrok court/pemain, kelengkapan grup, court kosong">🔎 Cek Bentrok</button>
       <button type="button" class="btn btn-ghost btn-sm" id="manageAdminsBtn" style="display:none;" onclick="openAdmins()">Manage admins</button>
       <button type="button" class="btn btn-ghost btn-sm" id="manageUpcomingBtn" style="display:none;" onclick="openUpcoming()">Upcoming (home)</button>
@@ -816,6 +817,16 @@ function toast(msg, isErr){
   clearTimeout(t._t); t._t = setTimeout(()=>{ t.className = t.className.replace("show","").trim(); }, 3200);
 }
 const val = id => document.getElementById(id).value.trim();
+// Panel Panitia: mint/copy the no-login committee link for the current event.
+async function openPanitia(){
+  if(!state.event || !state.event.eventId){ toast("Pilih event dulu", true); return; }
+  try{
+    const r = await api("panitia/ensure/"+encodeURIComponent(state.event.eventId));
+    const url = location.origin + (r.url || ("/panitia/"+r.token));
+    try{ await navigator.clipboard.writeText(url); toast("Link Panel Panitia disalin ✓"); }catch(e){ toast("Panel Panitia dibuka"); }
+    window.open(url, "_blank", "noopener");
+  }catch(e){ toast("Gagal buat link: "+(e && e.message || e), true); }
+}
 const LEVEL_LABEL = {open:"Open",beginner:"Beginner",upper_beginner:"Upper Beginner",lower_bronze:"Lower Bronze",bronze:"Bronze",upper_bronze:"Upper Bronze",silver:"Silver",gold:"Gold",platinum:"Platinum"};
 // A tournament's level is either a known tier or, for the "Other" category, a raw ELO number.
 function levelLabel(l){ if(LEVEL_LABEL[l]) return LEVEL_LABEL[l]; return /^\d+$/.test(String(l||"")) ? "ELO "+l : (l||""); }

@@ -787,6 +787,10 @@ const netlifyHandler = async (event) => {
     // --- TOURNAMENT ROUTES (Phase 1) ---
     if (path === "tournament/event" && method === "POST") return await tCreateEvent(body);
     if (path === "tournament/events" && method === "GET") return await tListEvents(params);
+    // Panel Panitia (no-login committee dashboard). "ensure" mints/returns a
+    // random-token link for an event; the bare token resolves to event info.
+    if (path.startsWith("panitia/ensure/") && method === "GET") return await panitiaEnsure(decodeURIComponent(path.slice("panitia/ensure/".length)));
+    if (path.startsWith("panitia/") && method === "GET") return await panitiaData(decodeURIComponent(path.slice("panitia/".length)));
     if (path.startsWith("tournament/event/") && path.endsWith("/tv-theme") && method === "POST") {
       return await tSetTvTheme(decodeURIComponent(path.replace("tournament/event/", "").replace("/tv-theme", "")), body);
     }
@@ -2492,6 +2496,65 @@ async function tListEvents(params = {}) {
     events = events.filter((e) => e.adminUsername === admin);
   }
   return respond(200, { events });
+}
+
+// ---- Panel Panitia (no-login committee dashboard) ----
+// Stateless, non-guessable link: "<slug>-<6 chars of HMAC(eventId)>". No storage,
+// so it works on the Supabase shim (the Settings tab isn't mapped there) and the
+// link stays stable per event. The HMAC secret keeps the suffix from being guessed.
+function panitiaSecret() {
+  return process.env.SUPABASE_SERVICE_KEY || process.env.GOOGLE_PRIVATE_KEY || process.env.GOOGLE_SHEET_ID || "tp-panitia-fallback";
+}
+function panitiaMakeToken(eventId, slug) {
+  const crypto = require("crypto");
+  const dig = crypto.createHmac("sha256", panitiaSecret()).update("panitia:" + String(eventId)).digest();
+  const abc = "abcdefghijkmnpqrstuvwxyz23456789"; // no ambiguous 0/o/1/l
+  let suffix = ""; for (let i = 0; i < 6; i++) suffix += abc[dig[i] % abc.length];
+  return slug + "-" + suffix;
+}
+// GET /api/panitia/ensure/<eventId> → return the committee link for an event.
+async function panitiaEnsure(eventId) {
+  eventId = String(eventId || "").trim();
+  if (!eventId) return respond(400, { error: "eventId required" });
+  const sheets = getSheets();
+  await ensureTabs(sheets);
+  const evRes = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: `${TABS.t_events}!A2:W` });
+  const row = (evRes.data.values || []).find((x) => x[0] === eventId);
+  if (!row) return respond(404, { error: "Event not found" });
+  const slug = String(row[22] || "").trim() || eventSlugify(row[1]);
+  const token = panitiaMakeToken(eventId, slug);
+  return respond(200, { token, slug, url: "/panitia/" + token });
+}
+// GET /api/panitia/<token> → resolve token to a public, read-only event summary.
+async function panitiaData(token) {
+  token = String(token || "").trim();
+  if (!token) return respond(400, { error: "token required" });
+  const sheets = getSheets();
+  await ensureTabs(sheets);
+  const evRes = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: `${TABS.t_events}!A2:W` });
+  const rows = evRes.data.values || [];
+  let x = null;
+  for (const r of rows) {
+    const s = String(r[22] || "").trim() || eventSlugify(r[1]);
+    if (panitiaMakeToken(r[0], s) === token) { x = r; break; }
+  }
+  if (!x) return respond(404, { error: "Panel tidak ditemukan atau link sudah diganti." });
+  const eventId = x[0];
+  const slug = String(x[22] || "").trim() || eventSlugify(x[1]);
+  const numCourts = parseInt(x[5]) || 0;
+  let categories = 0, pairs = 0;
+  try {
+    const tRes = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: `${TABS.t_tournaments}!A2:B` });
+    const tids = (tRes.data.values || []).filter((r) => r[1] === eventId).map((r) => r[0]);
+    categories = tids.length;
+    const tset = new Set(tids);
+    const enRes = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: `${TABS.t_entrants}!A2:A` });
+    pairs = (enRes.data.values || []).filter((r) => tset.has(r[0])).length;
+  } catch (e) { /* counts are best-effort */ }
+  return respond(200, {
+    token, eventId, name: x[1] || "", venue: x[2] || "", date: x[3] || "",
+    startTime: x[4] || "", numCourts, matchMinutes: parseInt(x[6]) || 15, slug, categories, pairs,
+  });
 }
 
 async function tCreateTournament(body) {
