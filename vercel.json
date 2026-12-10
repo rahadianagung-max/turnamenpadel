@@ -23,6 +23,7 @@
     { "source": "/led", "destination": "/tv.html" },
     { "source": "/led/:slug", "destination": "/tv.html" },
     { "source": "/checkin/:slug", "destination": "/checkin.html" },
+    { "source": "/panitia/:ref", "destination": "/panitia.html" },
     { "source": "/simulasi", "destination": "/simulasi.html" },
     { "source": "/mexicano", "destination": "/mexicano.html" },
     { "source": "/mexicano/score/:slug/:court", "destination": "/mexicano-score.html" },

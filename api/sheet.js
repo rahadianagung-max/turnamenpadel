@@ -787,6 +787,10 @@ const netlifyHandler = async (event) => {
     // --- TOURNAMENT ROUTES (Phase 1) ---
     if (path === "tournament/event" && method === "POST") return await tCreateEvent(body);
     if (path === "tournament/events" && method === "GET") return await tListEvents(params);
+    // Panel Panitia (no-login committee dashboard). "ensure" mints/returns a
+    // random-token link for an event; the bare token resolves to event info.
+    if (path.startsWith("panitia/ensure/") && method === "GET") return await panitiaEnsure(decodeURIComponent(path.slice("panitia/ensure/".length)));
+    if (path.startsWith("panitia/") && method === "GET") return await panitiaData(decodeURIComponent(path.slice("panitia/".length)));
     if (path.startsWith("tournament/event/") && path.endsWith("/tv-theme") && method === "POST") {
       return await tSetTvTheme(decodeURIComponent(path.replace("tournament/event/", "").replace("/tv-theme", "")), body);
     }
@@ -2492,6 +2496,69 @@ async function tListEvents(params = {}) {
     events = events.filter((e) => e.adminUsername === admin);
   }
   return respond(200, { events });
+}
+
+// ---- Panel Panitia (no-login committee dashboard) ----
+// Random token so the panel URL is not guessable (it bundles control links).
+function panitiaRandToken(n) {
+  const c = "abcdefghijkmnpqrstuvwxyz23456789"; // no ambiguous 0/o/1/l
+  let s = ""; for (let i = 0; i < n; i++) s += c[Math.floor(Math.random() * c.length)];
+  return s;
+}
+async function readPanitiaTokens(sheets) {
+  try {
+    const st = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: "Settings!A2:B" });
+    return (st.data.values || []).filter((r) => String(r[0] || "").startsWith("panitia_"));
+  } catch (e) { return []; }
+}
+// GET /api/panitia/ensure/<eventId> → mint (or return) the committee link for an event.
+async function panitiaEnsure(eventId) {
+  eventId = String(eventId || "").trim();
+  if (!eventId) return respond(400, { error: "eventId required" });
+  const sheets = getSheets();
+  await ensureTabs(sheets);
+  const evRes = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: `${TABS.t_events}!A2:W` });
+  const row = (evRes.data.values || []).find((x) => x[0] === eventId);
+  if (!row) return respond(404, { error: "Event not found" });
+  const slug = String(row[22] || "").trim() || eventSlugify(row[1]);
+  const existing = await readPanitiaTokens(sheets);
+  let token = "";
+  const mine = existing.find((r) => r[0] === "panitia_" + eventId);
+  if (mine) token = String(mine[1] || "").trim();
+  if (!token) {
+    token = slug + "-" + panitiaRandToken(6);
+    await setSetting({ key: "panitia_" + eventId, value: token });
+  }
+  return respond(200, { token, slug, url: "/panitia/" + token });
+}
+// GET /api/panitia/<token> → resolve token to a public, read-only event summary.
+async function panitiaData(token) {
+  token = String(token || "").trim();
+  if (!token) return respond(400, { error: "token required" });
+  const sheets = getSheets();
+  await ensureTabs(sheets);
+  const toks = await readPanitiaTokens(sheets);
+  const hit = toks.find((r) => String(r[1] || "").trim() === token);
+  if (!hit) return respond(404, { error: "Panel tidak ditemukan atau link sudah diganti." });
+  const eventId = String(hit[0]).slice("panitia_".length);
+  const evRes = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: `${TABS.t_events}!A2:W` });
+  const x = (evRes.data.values || []).find((e) => e[0] === eventId);
+  if (!x) return respond(404, { error: "Event not found" });
+  const slug = String(x[22] || "").trim() || eventSlugify(x[1]);
+  const numCourts = parseInt(x[5]) || 0;
+  let categories = 0, pairs = 0;
+  try {
+    const tRes = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: `${TABS.t_tournaments}!A2:B` });
+    const tids = (tRes.data.values || []).filter((r) => r[1] === eventId).map((r) => r[0]);
+    categories = tids.length;
+    const tset = new Set(tids);
+    const enRes = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: `${TABS.t_entrants}!A2:A` });
+    pairs = (enRes.data.values || []).filter((r) => tset.has(r[0])).length;
+  } catch (e) { /* counts are best-effort */ }
+  return respond(200, {
+    token, eventId, name: x[1] || "", venue: x[2] || "", date: x[3] || "",
+    startTime: x[4] || "", numCourts, matchMinutes: parseInt(x[6]) || 15, slug, categories, pairs,
+  });
 }
 
 async function tCreateTournament(body) {
