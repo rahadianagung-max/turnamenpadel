@@ -21,6 +21,8 @@ const SHEET_MAP = {
   ELO_Log:            { table: "elo_log",             cols: ["session_id","player","new_elo","elo_change","wins","losses","timestamp"] },
   Venues:             { table: "venues",              cols: ["name","location","region","schedule","prize_pool","contact","logo_url","created_at","register_url"] },
   Admins:             { table: "admins",              cols: ["username","password","role","venue","created_at"] },
+  // Key/value app settings (per-tournament rankMode_/tieMode_, live-court pin, etc.).
+  Settings:           { table: "settings",            cols: ["key","value"] },
   Claims:             { table: "claims",              cols: ["name","ig","session_id","status","created_at"] },
   PlayRank_Active:    { table: "playrank_active",     cols: ["event_id","title","venue","level","gender","format","week_start","week_end","status","players","leader","url","highlight"] },
 
