@@ -614,9 +614,14 @@ function renderStandings(cat){
   const N = cat.advancersPerGroup||0;
   const split = String(cat.format||"").toUpperCase()==="SPLIT";
   const pts = String(cat.rankMode||"wins")==="points";
-  const rankNote = pts
-    ? "Ranked by: points (win 3 · draw 1 · loss 0) → head-to-head (2-way) → game-win % (3+-way) → PD → PF → PA"
-    : "Ranked by: most wins → head-to-head (2-way) → game-win % (3+-way) → PD → PF → PA";
+  const primary = pts ? "points (win 3 · draw 1 · loss 0)" : "most wins";
+  // Tiebreak chain depends on the tournament's chosen mode:
+  //   "pct" (percentage) → 2-way: head-to-head; 3+-way: game-win %; then PD/PF/PA
+  //   "pd"  (default)    → head-to-head (any size) → PD → PF → PA (no game-win %)
+  const tieChain = String(cat.tieMode||"pd")==="pct"
+    ? "head-to-head (2-way) → game-win % (3+-way) → PD → PF → PA"
+    : "head-to-head → PD → PF → PA";
+  const rankNote = "Ranked by: " + primary + " → " + tieChain;
   const decLabel = { h2h:"head-to-head", gpct:"game-win %", pd:"point difference (PD)", pf:"points for (PF)", pa:"points against (PA)" };
   const groupsHtml = cat.groups.map(g=>{
     const denom = Math.max(1,(g.standings.length||1)-1);

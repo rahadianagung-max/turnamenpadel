@@ -731,7 +731,11 @@ function renderStandings(){
   // Samakan dengan player page (mobile.html): urutan & kolom & highlight sama.
   const N=parseInt(cat.advancersPerGroup)||0;
   const split=String(cat.format||"").toUpperCase()==="SPLIT";
-  const rankNote="Ranked by: most wins → head-to-head (2-way) → game-win % (3+-way) → PD → PF → PA";
+  const _primary=String(cat.rankMode||"wins")==="points"?"points (win 3 · draw 1 · loss 0)":"most wins";
+  const _tieChain=String(cat.tieMode||"pd")==="pct"
+    ? "head-to-head (2-way) → game-win % (3+-way) → PD → PF → PA"
+    : "head-to-head → PD → PF → PA";
+  const rankNote="Ranked by: "+_primary+" → "+_tieChain;
   wrap.innerHTML='<div class="stgrid">'+groups.map(g=>{
     const denom=Math.max(1,((g.standings||[]).length||1)-1);
     const rows=(g.standings||[]).map(s=>{

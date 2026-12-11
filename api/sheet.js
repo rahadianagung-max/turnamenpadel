@@ -6022,7 +6022,7 @@ async function tPublicEvent(eventId, opts) {
     }
     return {
       tournamentId: tid, category: t[2], level: t[3], format: t[4], status: t[7],
-      advancersPerGroup: parseInt(t[6]) || 2, topOverall: parseInt(t[10]) || 0, rankMode, entrants, groups, schedule,
+      advancersPerGroup: parseInt(t[6]) || 2, topOverall: parseInt(t[10]) || 0, rankMode, tieMode, entrants, groups, schedule,
       playoff: playoffPublic, playoffProjection, groupComplete, qualifyPanel,
     };
   });
