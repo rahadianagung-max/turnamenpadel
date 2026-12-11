@@ -489,9 +489,11 @@ function standHtml(){
     if(!c.groups || !c.groups.some(g=>g.standings.length)) return "";
     const N=c.advancersPerGroup||0, split=String(c.format||"").toUpperCase()==="SPLIT";
     const pts = String(c.rankMode||"wins")==="points";
-    const rankNote = pts
-      ? "Ranked by: points (win 3 · draw 1 · loss 0) → head-to-head (2-way) → game-win % (3+-way) → PD → PF → PA"
-      : "Ranked by: most wins → head-to-head (2-way) → game-win % (3+-way) → PD → PF → PA";
+    const primary = pts ? "points (win 3 · draw 1 · loss 0)" : "most wins";
+    const tieChain = String(c.tieMode||"pd")==="pct"
+      ? "head-to-head (2-way) → game-win % (3+-way) → PD → PF → PA"
+      : "head-to-head → PD → PF → PA";
+    const rankNote = "Ranked by: " + primary + " → " + tieChain;
     const advText = split ? `Rank 1${N>1?`–${N}`:""} → Upper Bracket · Rank ${N+1}+ → Lower Bracket` : (N?`Top ${N} advance`:"");
     const cap = `${advText ? advText + " · " : ""}${rankNote}`;
     const cols = colsFor(c.groups.length);
@@ -732,9 +734,11 @@ function winnersHtml(fin){
 }
 function capFor(c){
   const N=c.advancersPerGroup||0, split=String(c.format||"").toUpperCase()==="SPLIT";
-  const rankNote = String(c.rankMode||"wins")==="points"
-    ? "Ranked by: points (win 3 · draw 1 · loss 0) → head-to-head (2-way) → game-win % (3+-way) → PD → PF → PA"
-    : "Ranked by: most wins → head-to-head (2-way) → game-win % (3+-way) → PD → PF → PA";
+  const _primary = String(c.rankMode||"wins")==="points" ? "points (win 3 · draw 1 · loss 0)" : "most wins";
+  const _tieChain = String(c.tieMode||"pd")==="pct"
+    ? "head-to-head (2-way) → game-win % (3+-way) → PD → PF → PA"
+    : "head-to-head → PD → PF → PA";
+  const rankNote = "Ranked by: " + _primary + " → " + _tieChain;
   const advText = split ? `Rank 1${N>1?`–${N}`:""} → Upper Bracket · Rank ${N+1}+ → Lower Bracket` : (N?`Top ${N} advance`:"");
   return `${advText?advText+" · ":""}${rankNote}`;
 }
