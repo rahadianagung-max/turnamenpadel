@@ -2571,11 +2571,16 @@ async function tCreateTournament(body) {
       parseInt(body.advancersPerGroup) || 2, "SETUP", body.adminUsername || "", now,
     ]] },
   });
-  // Sistem peringkat grup (opsional, dipilih saat setup): "points" (3-1-0) atau
-  // "wins" (default). Disimpan di Settings agar tidak mengubah skema kolom.
+  // Sistem peringkat grup (opsional, dipilih saat setup), disimpan di Settings agar
+  // tidak mengubah skema kolom. rankMode: "points" (3-1-0) atau "wins" (default).
+  // tieMode: pemisah saat seri — "pct" (persentase/dokumen) atau "pd" (lama, default).
   const rankMode = normRankMode(body.rankMode);
-  if (rankMode === "points") { try { await setSetting({ key: "rankMode_" + id, value: "points" }); } catch (e) {} }
-  return respond(200, { success: true, tournamentId: id, rankMode });
+  const tieMode = normTieMode(body.tieMode);
+  try {
+    if (rankMode === "points") await setSetting({ key: "rankMode_" + id, value: "points" });
+    if (tieMode === "pct") await setSetting({ key: "tieMode_" + id, value: "pct" });
+  } catch (e) {}
+  return respond(200, { success: true, tournamentId: id, rankMode, tieMode });
 }
 
 // Fix a mistakenly-chosen category level fast. Updates the category's level and
@@ -2711,8 +2716,9 @@ async function tGetTournament(id) {
   if (!t) return respond(404, { error: "Tournament not found" });
   const enr = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: `${TABS.t_entrants}!A2:A` });
   const entrantCount = (enr.data.values || []).filter((x) => x[0] === id).length;
-  const rankMode = rankModeFor(await readRankModes(sheets), id);
-  return respond(200, { tournament: { ...t.tournament, rankMode }, entrantCount });
+  const sMap = await readRankModes(sheets);
+  const rankMode = rankModeFor(sMap, id), tieMode = tieModeFor(sMap, id);
+  return respond(200, { tournament: { ...t.tournament, rankMode, tieMode }, entrantCount });
 }
 
 // Add one participant pair to Form_Responses (the tab the import reads). Lets
@@ -4191,13 +4197,20 @@ async function tEventClashCheck(eventId) {
 const WIN_PTS = 3, DRAW_PTS = 1;
 function pointsOf(s) { return (s.wins || 0) * WIN_PTS + (s.draws || 0) * DRAW_PTS; }
 function normRankMode(m) { return String(m || "").toLowerCase().trim() === "points" ? "points" : "wins"; }
-// Standings for one group. `mode`:
-//   "wins"   (default) → peringkat: jumlah MENANG → [seri 2: head-to-head] / [seri 3+: % game] → PD → PF → PA
-//   "points" (3-1-0)   → peringkat: POIN → [seri 2: head-to-head] / [seri 3+: % game] → PD → PF → PA
+// Mode pemisah seri (tiebreak), dipilih saat setup turnamen:
+//   "pd"  (default, "lama")  → seri: head-to-head (semua ukuran) → PD → PF → PA
+//   "pct" ("persentase", dokumen) → seri 2 pair: head-to-head; seri 3+ pair: % game → PD → PF → PA
+function normTieMode(m) { return String(m || "").toLowerCase().trim() === "pct" ? "pct" : "pd"; }
+// Standings for one group.
+// `mode` (primary key):
+//   "wins"   (default) → peringkat utama: jumlah MENANG
+//   "points" (3-1-0)   → peringkat utama: POIN (menang 3, seri 1, kalah 0)
+// `tieMode` (pemisah saat nilai utama sama): lihat normTieMode di atas.
 // `wins`, `draws`, `losses`, `gf/ga/gd`, dan `points` selalu dihitung; hanya kunci
-// pengurutan yang berubah, jadi mode "wins" identik dengan perilaku lama.
-function computeGroupStandings(matches, entrantIds, mode) {
+// pengurutan yang berubah, jadi mode "wins" + "pd" identik dengan perilaku lama.
+function computeGroupStandings(matches, entrantIds, mode, tieMode) {
   const pointsMode = normRankMode(mode) === "points";
+  const pctTie = normTieMode(tieMode) === "pct";
   const st = {};
   for (const id of entrantIds) st[id] = { entrantId: id, played: 0, wins: 0, losses: 0, draws: 0, gf: 0, ga: 0 };
   const has = (v) => v !== "" && v !== null && v !== undefined && !isNaN(Number(v));
@@ -4229,14 +4242,19 @@ function computeGroupStandings(matches, entrantIds, mode) {
   arr.sort((x, y) => {
     if (key(y) !== key(x)) return key(y) - key(x);
     const subset = new Set(arr.filter((s) => key(s) === key(x)).map((s) => s.entrantId));
-    if (subset.size === 2) {
-      // Seri 2 peserta → head-to-head (dokumen: "Kedua").
+    if (pctTie) {
+      // Mode persentase (dokumen): seri 2 → head-to-head ("Kedua"); seri 3+ → % game ("Ketiga").
+      if (subset.size === 2) {
+        const hx = h2h(x.entrantId, subset), hy = h2h(y.entrantId, subset);
+        if (hy !== hx) return hy - hx;
+      } else if (subset.size >= 3) {
+        const gx = gpct(x), gy = gpct(y);
+        if (gy !== gx) return gy - gx;
+      }
+    } else {
+      // Mode lama (selisih poin): head-to-head (semua ukuran seri) → PD → PF → PA.
       const hx = h2h(x.entrantId, subset), hy = h2h(y.entrantId, subset);
       if (hy !== hx) return hy - hx;
-    } else if (subset.size >= 3) {
-      // Seri 3+ peserta → % game kemenangan (dokumen: "Ketiga"; %set tak tersedia karena 1 skor/match).
-      const gx = gpct(x), gy = gpct(y);
-      if (gy !== gx) return gy - gx;
     }
     if (y.gd !== x.gd) return y.gd - x.gd;   // PD (game difference)
     if (y.gf !== x.gf) return y.gf - x.gf;   // PF (games for)
@@ -4261,6 +4279,7 @@ function computeGroupStandings(matches, entrantIds, mode) {
     const ids = new Set(cl.map((s) => s.entrantId));
     cl.forEach((s) => { s.tieSize = cl.length; });
     if (cl.length === 2) {
+      // Seri 2 → head-to-head dulu di kedua mode, lalu PD/PF/PA.
       const [a, b] = cl;
       const ha = h2h(a.entrantId, ids), hb = h2h(b.entrantId, ids);
       if (ha !== hb) { a.tieBreak = b.tieBreak = "h2h"; a.h2h = "win"; b.h2h = "lose"; }
@@ -4268,10 +4287,18 @@ function computeGroupStandings(matches, entrantIds, mode) {
       else if (a.gf !== b.gf) { a.tieBreak = b.tieBreak = "pf"; }
       else if (a.ga !== b.ga) { a.tieBreak = b.tieBreak = "pa"; }
       else { a.tieBreak = b.tieBreak = "same"; }
-    } else {
-      // 3+ way (dokumen "Ketiga"): % game kemenangan dulu, lalu PD/PF/PA.
+    } else if (pctTie) {
+      // Seri 3+ (mode persentase, dokumen "Ketiga"): % game kemenangan dulu, lalu PD/PF/PA.
       let crit = "same";
       if (!allSame(cl.map((s) => gpct(s)))) crit = "gpct";
+      else if (!allSame(cl.map((s) => s.gd))) crit = "pd";
+      else if (!allSame(cl.map((s) => s.gf))) crit = "pf";
+      else if (!allSame(cl.map((s) => s.ga))) crit = "pa";
+      cl.forEach((s) => { s.tieBreak = crit; });
+    } else {
+      // Seri 3+ (mode lama/selisih poin): head-to-head (mini-liga antar tim seri) dulu, lalu PD/PF/PA.
+      let crit = "same";
+      if (!allSame(cl.map((s) => h2h(s.entrantId, ids)))) crit = "h2h";
       else if (!allSame(cl.map((s) => s.gd))) crit = "pd";
       else if (!allSame(cl.map((s) => s.gf))) crit = "pf";
       else if (!allSame(cl.map((s) => s.ga))) crit = "pa";
@@ -4280,16 +4307,20 @@ function computeGroupStandings(matches, entrantIds, mode) {
   }
   return arr;
 }
-// Baca peta rankMode per-tournament dari tab Settings (key: rankMode_<tid>).
+// Baca peta setting mentah dari tab Settings (key → value). Dipakai untuk
+// konfigurasi per-tournament: rankMode_<tid> dan tieMode_<tid>. Nama fungsi tetap
+// `readRankModes` agar pemanggil lama tidak berubah; nilainya mentah, normalisasi
+// terjadi di rankModeFor/tieModeFor.
 async function readRankModes(sheets) {
   try {
     const res = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: "Settings!A2:B" });
     const map = {};
-    (res.data.values || []).forEach((r) => { if (r[0] && String(r[0]).startsWith("rankMode_")) map[r[0]] = normRankMode(r[1]); });
+    (res.data.values || []).forEach((r) => { if (r[0]) map[r[0]] = r[1]; });
     return map;
   } catch (e) { return {}; }
 }
 function rankModeFor(map, tid) { return normRankMode((map || {})["rankMode_" + tid]); }
+function tieModeFor(map, tid) { return normTieMode((map || {})["tieMode_" + tid]); }
 async function tGetStandings(id) {
   const sheets = getSheets();
   await ensureTabs(sheets);
@@ -4308,14 +4339,15 @@ async function tGetStandings(id) {
     names[x[3]] = e ? `${e.p1} + ${e.p2}` : `${x[4] || ""} + ${x[5] || ""}`;
   }
   const matches = ((vrS[1] && vrS[1].values) || []).filter((x) => x[0] === id && x[2] === "GROUP").map(mapMatchRow);
-  const rankMode = rankModeFor(await readRankModes(sheets), id);
+  const sMap = await readRankModes(sheets);
+  const rankMode = rankModeFor(sMap, id), tieMode = tieModeFor(sMap, id);
   const groups = [];
   for (const [label, ids] of [...members.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
     const gm = matches.filter((m) => m.groupLabel === label);
-    const standings = computeGroupStandings(gm, ids, rankMode).map((s) => ({ ...s, team: names[s.entrantId] || s.entrantId }));
+    const standings = computeGroupStandings(gm, ids, rankMode, tieMode).map((s) => ({ ...s, team: names[s.entrantId] || s.entrantId }));
     groups.push({ label, standings });
   }
-  return respond(200, { groups, rankMode });
+  return respond(200, { groups, rankMode, tieMode });
 }
 async function tUpdateMatchScore(body) {
   const { matchId, scoreA, scoreB } = body;
@@ -4575,11 +4607,12 @@ async function computeTournamentStandings(sheets, id) {
   for (const x of grRows) { const l = x[2]; if (!members.has(l)) members.set(l, []); members.get(l).push(x[3]); }
   const mRes = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: `${TABS.t_matches}!A2:P` });
   const matches = (mRes.data.values || []).filter((x) => x[0] === id && x[2] === "GROUP").map(mapMatchRow);
-  const rankMode = rankModeFor(await readRankModes(sheets), id);
+  const sMap = await readRankModes(sheets);
+  const rankMode = rankModeFor(sMap, id), tieMode = tieModeFor(sMap, id);
   const out = [];
   for (const [label, ids] of [...members.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
     const gm = matches.filter((m) => m.groupLabel === label);
-    out.push({ label, standings: computeGroupStandings(gm, ids, rankMode) });
+    out.push({ label, standings: computeGroupStandings(gm, ids, rankMode, tieMode) });
   }
   return out;
 }
@@ -5841,9 +5874,10 @@ async function tGetPlayoff(id) {
   const mapped = mVals.map((x, i) => ({ ...mapMatchRow(x), _row: i + 2 }));
   const all = mapped.filter((m) => m.tournamentId === id && m.stage === "PLAYOFF");
   const groupMatches = mapped.filter((m) => m.tournamentId === id && m.stage === "GROUP");
-  const _rankMode = rankModeFor(await readRankModes(sheets), id);
+  const _sMap = await readRankModes(sheets);
+  const _rankMode = rankModeFor(_sMap, id), _tieMode = tieModeFor(_sMap, id);
   const groupList = [...membersByLabel.entries()].sort((a, b) => a[0].localeCompare(b[0]))
-    .map(([label, ids]) => ({ label, standings: computeGroupStandings(groupMatches.filter((m) => m.groupLabel === label), ids, _rankMode) }));
+    .map(([label, ids]) => ({ label, standings: computeGroupStandings(groupMatches.filter((m) => m.groupLabel === label), ids, _rankMode, _tieMode) }));
   // Projected bracket for previewing the knockout path before it is generated.
   const tRes = { data: { values: tVals } };
   const tRow = (tRes.data.values || []).find((x) => x[0] === id);
@@ -5939,10 +5973,10 @@ async function tPublicEvent(eventId, opts) {
     const nm = (eid) => { const e = entrants[eid]; return e ? `${e.player1} + ${e.player2}` : (eid || ""); };
     const tMatches = allMatches.filter((m) => m.tournamentId === tid);
     const groupMatches = tMatches.filter((m) => m.stage === "GROUP");
-    const rankMode = rankModeFor(rankModes, tid);
+    const rankMode = rankModeFor(rankModes, tid), tieMode = tieModeFor(rankModes, tid);
     const groups = [...members.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([label, ids]) => ({
       label,
-      standings: computeGroupStandings(groupMatches.filter((m) => m.groupLabel === label), ids, rankMode)
+      standings: computeGroupStandings(groupMatches.filter((m) => m.groupLabel === label), ids, rankMode, tieMode)
         .map((s) => ({ rank: s.rank, entrantId: s.entrantId, team: nm(s.entrantId), played: s.played, wins: s.wins, draws: s.draws, points: s.points, losses: s.losses, gd: s.gd, gf: s.gf, ga: s.ga, tieSize: s.tieSize || 0, tieBreak: s.tieBreak || "", h2h: s.h2h || "" })),
     }));
     const schedule = groupMatches.slice().sort((a, b) => a.slot - b.slot || a.court - b.court).map((m) => ({

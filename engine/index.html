@@ -518,6 +518,13 @@
       </div>
       <p style="font-size:11.5px;color:var(--muted);margin:6px 2px 0">Default <b>jumlah menang</b>. Pilih <b>Poin 3-1-0</b> bila hasil seri mungkin (mis. best-of-4): menang 3, seri 1, kalah 0.</p>
     </div>
+    <div style="margin-top:14px" class="pick"><label>Urutan peringkat saat seri (tiebreak)</label>
+      <div class="seg" id="tTieMode">
+        <button type="button" class="active" data-v="pd" onclick="pickTieMode(this)">Lama · selisih poin</button>
+        <button type="button" data-v="pct" onclick="pickTieMode(this)">Persentase</button>
+      </div>
+      <p style="font-size:11.5px;color:var(--muted);margin:6px 2px 0"><b>Lama (selisih poin)</b> — default: seri → head-to-head → selisih game (PD) → game masuk (PF) → game kebobolan (PA). <b>Persentase</b> (sesuai dokumen aturan): seri 2 tim → head-to-head; seri 3+ tim → % game menang; lalu PD/PF/PA.</p>
+    </div>
     <div class="actions">
       <button type="button" class="btn btn-primary" onclick="createTournament()">Create category</button>
     </div>
@@ -1097,6 +1104,10 @@ function pickRankMode(btn){
   state.rankMode = btn.dataset.v;
   [...document.querySelectorAll("#tRankMode button")].forEach(b=>b.classList.toggle("active", b===btn));
 }
+function pickTieMode(btn){
+  state.tieMode = btn.dataset.v;
+  [...document.querySelectorAll("#tTieMode button")].forEach(b=>b.classList.toggle("active", b===btn));
+}
 function pickSchedMode(btn){
   state.schedMode = btn.dataset.v;
   [...document.querySelectorAll("#schMode button")].forEach(b=>b.classList.toggle("active", b===btn));
@@ -1285,7 +1296,7 @@ async function createTournament(){
   try{
     const { tournamentId } = await api("tournament", { method:"POST", body:{
       eventId: state.event.eventId, category: category,
-      level: level, format: state.format, rankMode: state.rankMode || "wins",
+      level: level, format: state.format, rankMode: state.rankMode || "wins", tieMode: state.tieMode || "pd",
       groupSizeTarget: size, advancersPerGroup: val("tAdv"), adminUsername: (state.session && state.session.username) || "",
     }});
     toast("Kategori dibuat");
@@ -2277,8 +2288,9 @@ async function saveScore(matchId){
 async function loadStandings(){
   if(!state.tournament) return;
   try{
-    const { groups, rankMode } = await api("tournament/"+encodeURIComponent(state.tournament.tournamentId)+"/standings");
+    const { groups, rankMode, tieMode } = await api("tournament/"+encodeURIComponent(state.tournament.tournamentId)+"/standings");
     state.standRankMode = rankMode || (state.tournament && state.tournament.rankMode) || "wins";
+    state.standTieMode = tieMode || (state.tournament && state.tournament.tieMode) || "pd";
     renderStandings(groups||[]);
   }catch(e){ toast(e.message, true); }
 }
@@ -2291,13 +2303,28 @@ async function setRankMode(mode){
     loadStandings();
   }catch(e){ toast(e.message, true); }
 }
+async function setTieMode(mode){
+  if(!state.tournament) return;
+  try{
+    await api("settings", { method:"POST", body:{ key:"tieMode_"+state.tournament.tournamentId, value: mode }});
+    state.tournament.tieMode = mode; state.standTieMode = mode;
+    toast(mode==="pct" ? "Tiebreak: Persentase" : "Tiebreak: Lama (selisih poin)");
+    loadStandings();
+  }catch(e){ toast(e.message, true); }
+}
 function renderStandings(groups){
   const wrap = document.getElementById("standingsWrap");
   const pts = (state.standRankMode||"wins")==="points";
+  const pct = (state.standTieMode||"pd")==="pct";
   const toggle = `<div class="pick" style="margin-bottom:12px"><label>Sistem peringkat grup</label>
     <div class="seg">
       <button type="button" class="${pts?'':'active'}" onclick="setRankMode('wins')">Jumlah menang</button>
       <button type="button" class="${pts?'active':''}" onclick="setRankMode('points')">Poin 3 · 1 · 0</button>
+    </div></div>
+    <div class="pick" style="margin-bottom:12px"><label>Tiebreak saat seri</label>
+    <div class="seg">
+      <button type="button" class="${pct?'':'active'}" onclick="setTieMode('pd')">Lama · selisih poin</button>
+      <button type="button" class="${pct?'active':''}" onclick="setTieMode('pct')">Persentase</button>
     </div></div>`;
   const any = groups.some(g => g.standings && g.standings.some(s=>s.played>0));
   if(!any){ wrap.innerHTML = toggle + '<p class="empty">Belum ada skor. Input hasil match di langkah 6 dulu.</p>'; return; }
