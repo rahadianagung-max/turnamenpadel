@@ -186,6 +186,7 @@
   .bmatch{border:2px solid var(--line); border-radius:11px; background:var(--panel); box-shadow:3px 3px 0 0 var(--shadow); padding:.9vh .8vw; display:flex; flex-direction:column; gap:.35vh;}
   .bmatch.bye{opacity:.45;}
   .bmeta{font-family:var(--mono); font-size:clamp(8px,.72vw,12px); color:var(--faint); letter-spacing:.02em; margin-bottom:.2vh;}
+  .bsetline{font-family:var(--mono); font-size:clamp(9px,.78vw,13px); font-weight:700; color:var(--accent,#FF5722); letter-spacing:.03em; margin-top:.3vh;}
   .bteam{display:flex; align-items:center; gap:.4vw; min-width:0;}
   .bteam.win{color:var(--accent); font-weight:800;}
   .bteam.tbd{color:var(--faint); font-style:italic;}
@@ -546,9 +547,10 @@ function bcell(c,m){
   const parts=[];
   if(!bye){ if(m.date) parts.push(esc(String(m.date))); if(m.time) parts.push(esc(fmtTime(m.time))); if(m.court) parts.push(courtLabel(m.court)); }
   const meta = parts.length ? `<div class="bmeta">${parts.join(" · ")}</div>` : "";
+  const setline = (done && m.sets) ? `<div class="bsetline">${esc(String(m.sets).replace(/,/g,"  "))}</div>` : "";
   return `<div class="bmatch ${bye?'bye':''} ${done?'done':''}">${meta}
     ${bteam(c,m.entrantA, bye?'BYE':(done?m.scoreA:''), aw)}
-    ${bteam(c,m.entrantB, bye?'':(done?m.scoreB:''), bw)}</div>`;
+    ${bteam(c,m.entrantB, bye?'':(done?m.scoreB:''), bw)}${setline}</div>`;
 }
 // Projection cell: placeholder slot labels ("Juara Grup A" / "Runner-up Grup C") with
 // the scheduled time/court, for the bracket shown during the group stage. No scores.

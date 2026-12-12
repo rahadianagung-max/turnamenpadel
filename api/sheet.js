@@ -2579,11 +2579,14 @@ async function tCreateTournament(body) {
   // tieMode: pemisah saat seri — "pct" (persentase/dokumen) atau "pd" (lama, default).
   const rankMode = normRankMode(body.rankMode);
   const tieMode = normTieMode(body.tieMode);
+  // Skor per match: "bo3" (best-of-3 set) atau "single" (default). Disimpan di Settings.
+  const scoreMode = normScoreMode(body.scoreMode);
   try {
     if (rankMode === "points") await setSetting({ key: "rankMode_" + id, value: "points" });
     if (tieMode === "pct") await setSetting({ key: "tieMode_" + id, value: "pct" });
+    if (scoreMode === "bo3") await setSetting({ key: "scoreMode_" + id, value: "bo3" });
   } catch (e) {}
-  return respond(200, { success: true, tournamentId: id, rankMode, tieMode });
+  return respond(200, { success: true, tournamentId: id, rankMode, tieMode, scoreMode });
 }
 
 // Fix a mistakenly-chosen category level fast. Updates the category's level and
@@ -2720,8 +2723,8 @@ async function tGetTournament(id) {
   const enr = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: `${TABS.t_entrants}!A2:A` });
   const entrantCount = (enr.data.values || []).filter((x) => x[0] === id).length;
   const sMap = await readRankModes(sheets);
-  const rankMode = rankModeFor(sMap, id), tieMode = tieModeFor(sMap, id);
-  return respond(200, { tournament: { ...t.tournament, rankMode, tieMode }, entrantCount });
+  const rankMode = rankModeFor(sMap, id), tieMode = tieModeFor(sMap, id), scoreMode = scoreModeFor(sMap, id);
+  return respond(200, { tournament: { ...t.tournament, rankMode, tieMode, scoreMode }, entrantCount });
 }
 
 // Add one participant pair to Form_Responses (the tab the import reads). Lets
@@ -4200,6 +4203,11 @@ async function tEventClashCheck(eventId) {
 const WIN_PTS = 3, DRAW_PTS = 1;
 function pointsOf(s) { return (s.wins || 0) * WIN_PTS + (s.draws || 0) * DRAW_PTS; }
 function normRankMode(m) { return String(m || "").toLowerCase().trim() === "points" ? "points" : "wins"; }
+// Mode skor per match: "single" (1 angka/tim, game — default & perilaku lama) atau
+// "bo3" (best-of-3 set). Di mode bo3 scoreA/scoreB menyimpan JUMLAH SET yang dimenangkan
+// (0/1/2) — jadi winner, status DONE, dan standings (wins → selisih set) tetap pakai
+// logika yang sama; rincian game per set disimpan terpisah (Settings: sets_<matchId>).
+function normScoreMode(m) { return String(m || "").toLowerCase().trim() === "bo3" ? "bo3" : "single"; }
 // Mode pemisah seri (tiebreak), dipilih saat setup turnamen:
 //   "pd"  (default, "lama")  → seri: head-to-head (semua ukuran) → PD → PF → PA
 //   "pct" ("persentase", dokumen) → seri 2 pair: head-to-head; seri 3+ pair: % game → PD → PF → PA
@@ -4324,6 +4332,7 @@ async function readRankModes(sheets) {
 }
 function rankModeFor(map, tid) { return normRankMode((map || {})["rankMode_" + tid]); }
 function tieModeFor(map, tid) { return normTieMode((map || {})["tieMode_" + tid]); }
+function scoreModeFor(map, tid) { return normScoreMode((map || {})["scoreMode_" + tid]); }
 async function tGetStandings(id) {
   const sheets = getSheets();
   await ensureTabs(sheets);
@@ -4377,6 +4386,9 @@ async function tUpdateMatchScore(body) {
     spreadsheetId: SHEET_ID, range: `${TABS.t_matches}!A${idx + 2}:P${idx + 2}`,
     valueInputOption: "RAW", requestBody: { values: [row] },
   }));
+  // Best-of-3: scoreA/scoreB above carry the SET tally (sets won); the per-set game
+  // detail (e.g. "6-4,3-6,6-2") is kept separately for display. Cleared on reset.
+  if (body.setsDetail !== undefined) { try { await setSetting({ key: "sets_" + matchId, value: String(body.setsDetail || "") }); } catch (e) {} }
   // Auto playoff: when a group match completes and the tournament opted in, the
   // bracket is generated automatically the moment the group stage finishes.
   // Best-effort — never let it fail the score save. (`rows` already reflects this
@@ -5837,17 +5849,21 @@ async function tUpdatePlayoffScore(body) {
   }
   const data = [...changed.entries()].map(([i, r]) => ({ range: `${TABS.t_matches}!A${i + 2}:Q${i + 2}`, values: [padMatchRow(r)] }));
   await withSheetsRetry(() => sheets.spreadsheets.values.batchUpdate({ spreadsheetId: SHEET_ID, requestBody: { valueInputOption: "RAW", data } }));
+  // Best-of-3: store/clear the per-set game detail for this match (scoreA/scoreB hold
+  // the set tally). A cascade that cleared downstream matches also clears their detail.
+  if (body.setsDetail !== undefined) { try { await setSetting({ key: "sets_" + matchId, value: String(body.setsDetail || "") }); } catch (e) {} }
   return respond(200, { success: true, status: row[14], winner, cascaded: changed.size - 1 });
 }
 // Pure view-builder: given mapped PLAYOFF matches + a name(entrantId) fn -> brackets array.
-function playoffBracketsView(all, nm) {
+function playoffBracketsView(all, nm, setsOf) {
   if (!all.length) return [];
+  const sets = (mid) => (typeof setsOf === "function" ? (setsOf(mid) || "") : "");
   const tiers = [...new Set(all.map((m) => m.bracket))];
   return tiers.map((tier) => {
     const tm = all.filter((m) => m.bracket === tier);
     const numRounds = Math.max(0, ...tm.filter((m) => /^\d+$/.test(String(m.round))).map((m) => parseInt(m.round)));
     const nQual = tm.filter((m) => parseInt(m.round) === 1).reduce((n, m) => n + (m.entrantA ? 1 : 0) + (m.entrantB ? 1 : 0), 0);
-    const view = (m) => ({ matchId: encMatchId(m.matchId, m._row), round: m.round, idx: m.slot, court: m.court, time: m.time, date: m.date || "", teamA: nm(m.entrantA), teamB: nm(m.entrantB), entrantA: m.entrantA, entrantB: m.entrantB, scoreA: m.scoreA, scoreB: m.scoreB, winner: m.winner, status: m.status, updatedAt: m.updatedAt || "" });
+    const view = (m) => ({ matchId: encMatchId(m.matchId, m._row), round: m.round, idx: m.slot, court: m.court, time: m.time, date: m.date || "", teamA: nm(m.entrantA), teamB: nm(m.entrantB), entrantA: m.entrantA, entrantB: m.entrantB, scoreA: m.scoreA, scoreB: m.scoreB, winner: m.winner, status: m.status, updatedAt: m.updatedAt || "", sets: sets(m.matchId) });
     const rounds = [];
     for (let rr = 1; rr <= numRounds; rr++) rounds.push({ round: rr, matches: tm.filter((m) => parseInt(m.round) === rr).sort((a, b) => a.slot - b.slot).map(view) });
     const bronzeM = tm.find((m) => String(m.round) === "BRONZE");
@@ -5905,7 +5921,8 @@ async function tGetPlayoff(id) {
       qualifyPanel = buildQualifyPanelPerGroup(groupList, groupMatches, (tRow && parseInt(tRow[6])) || 2, nm);
     }
   }
-  return respond(200, { brackets: playoffBracketsView(all, nm), projection, topOverall, qualifyPanel, groupComplete, autoPlayoff });
+  const _setsOf = (mid) => _sMap["sets_" + mid] || "";
+  return respond(200, { brackets: playoffBracketsView(all, nm, _setsOf), projection, topOverall, qualifyPanel, groupComplete, autoPlayoff, scoreMode: scoreModeFor(_sMap, id) });
 }
 
 // ==============================================================
@@ -5981,7 +5998,8 @@ async function tPublicEvent(eventId, opts) {
     const nm = (eid) => { const e = entrants[eid]; return e ? `${e.player1} + ${e.player2}` : (eid || ""); };
     const tMatches = allMatches.filter((m) => m.tournamentId === tid);
     const groupMatches = tMatches.filter((m) => m.stage === "GROUP");
-    const rankMode = rankModeFor(rankModes, tid), tieMode = tieModeFor(rankModes, tid);
+    const rankMode = rankModeFor(rankModes, tid), tieMode = tieModeFor(rankModes, tid), scoreMode = scoreModeFor(rankModes, tid);
+    const setsOf = (mid) => rankModes["sets_" + mid] || "";
     const groups = [...members.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([label, ids]) => ({
       label,
       standings: computeGroupStandings(groupMatches.filter((m) => m.groupLabel === label), ids, rankMode, tieMode)
@@ -5990,9 +6008,9 @@ async function tPublicEvent(eventId, opts) {
     const schedule = groupMatches.slice().sort((a, b) => a.slot - b.slot || a.court - b.court).map((m) => ({
       matchId: m.matchId, court: m.court, slot: m.slot, time: m.time, date: m.date || "", groupLabel: m.groupLabel,
       entrantA: m.entrantA, entrantB: m.entrantB, teamA: nm(m.entrantA), teamB: nm(m.entrantB),
-      scoreA: m.scoreA, scoreB: m.scoreB, winner: m.winner, status: m.status, updatedAt: m.updatedAt || "",
+      scoreA: m.scoreA, scoreB: m.scoreB, winner: m.winner, status: m.status, updatedAt: m.updatedAt || "", sets: setsOf(m.matchId),
     }));
-    const playoff = playoffBracketsView(tMatches.filter((m) => m.stage === "PLAYOFF"), nm);
+    const playoff = playoffBracketsView(tMatches.filter((m) => m.stage === "PLAYOFF"), nm, setsOf);
     // Keep the public board as a nameless simulation until the group stage is
     // complete: real team names only appear once EVERY group match is scored, so
     // seeds are final. Until then, spectators see a placeholder projection.
@@ -6036,7 +6054,7 @@ async function tPublicEvent(eventId, opts) {
     }
     return {
       tournamentId: tid, category: t[2], level: t[3], format: t[4], status: t[7],
-      advancersPerGroup: parseInt(t[6]) || 2, topOverall: parseInt(t[10]) || 0, rankMode, tieMode, entrants, groups, schedule,
+      advancersPerGroup: parseInt(t[6]) || 2, topOverall: parseInt(t[10]) || 0, rankMode, tieMode, scoreMode, entrants, groups, schedule,
       playoff: playoffPublic, playoffProjection, groupComplete, qualifyPanel,
     };
   });
