@@ -653,6 +653,7 @@ function mcard(m,nums){
     <div class="mactions">
       <button type="button" class="btn btn-ghost btn-sm edit" onclick="toggleEdit('${cid}')" title="Edit player / team names">✎ Names</button>
       <button type="button" class="btn btn-ghost btn-sm" onclick="saveMeta('${cid}')">Schedule</button>
+      ${done?`<button type="button" class="btn btn-ghost btn-sm" style="color:#b45309;border-color:rgba(180,83,9,.45)" onclick="resetScore('${cid}')" title="Kosongkan skor & kembalikan match ke status belum selesai (mis. skor terlanjur diisi padahal belum main)">↺ Reset skor</button>`:""}
       <button type="button" class="btn btn-primary btn-sm" onclick="saveScore('${cid}')">${done?"Revise score":"Save score"}</button>
     </div>
   </div>`;
@@ -690,6 +691,34 @@ async function saveScore(cid){
     toast(na===nb?"Draw saved":`Saved — ${aw?m.nameA:m.nameB}`);
     if(m.kind==="playoff") setTimeout(reload,600);
   }catch(e){ setBadge(cid,"error","⚠ Failed"); toast("Failed to save score: "+e.message,true); }
+}
+// Reset a match's score: clears both scores and returns status to "not scored"
+// (SCHEDULED). For when a score was entered by mistake / before the match actually
+// started. Same endpoint as saveScore — empty scores clear the result and reset status
+// server-side (playoff cascades to downstream matches if the winner is removed).
+async function resetScore(cid){
+  const m=byCid[cid]; if(!m) return;
+  const scored = m.status==="DONE" || (m.scoreA!=="" && m.scoreA!=null) || (m.scoreB!=="" && m.scoreB!=null);
+  if(!scored){ toast("Belum ada skor untuk di-reset",true); return; }
+  if(m.kind==="playoff"){
+    const dn=downstreamDoneCount(m);
+    const msg = dn>0
+      ? `Reset skor ini akan ikut mereset ${dn} match lanjutan yang sudah diisi. Lanjut?`
+      : "Reset skor match playoff ini? Skor dikosongkan & status kembali belum selesai.";
+    if(!confirm(msg)) return;
+  } else if(!confirm("Reset skor match ini? Skor akan dikosongkan dan status kembali ke belum selesai.")) return;
+  setBadge(cid,"saving","⟳ Reset…");
+  const path=m.kind==="playoff"?"tournament/playoff/match":"tournament/match";
+  try{
+    await apiWithRetry(path,{method:"PUT",body:{matchId:m.matchId,tournamentId:m.tid,scoreA:"",scoreB:""}});
+    const ia=$("a-"+cid), ib=$("b-"+cid); if(ia) ia.value=""; if(ib) ib.value="";
+    const ra=$("row-a-"+cid), rb=$("row-b-"+cid); if(ra) ra.classList.remove("win"); if(rb) rb.classList.remove("win");
+    const card=$("card-"+cid); if(card) card.classList.remove("st-done");
+    m.scoreA=""; m.scoreB=""; m.status="SCHEDULED"; m.winner="";
+    setBadge(cid,"empty","Not scored");
+    toast("Skor di-reset");
+    reload();
+  }catch(e){ setBadge(cid,"error","⚠ Gagal"); toast("Gagal reset skor: "+e.message,true); }
 }
 async function saveMeta(cid){
   const m=byCid[cid]; if(!m) return;
