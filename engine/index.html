@@ -509,7 +509,9 @@
       <div class="seg" id="tFormat">
         <button type="button" class="active" data-v="SINGLE" onclick="pickFormat(this)">Single bracket</button>
         <button type="button" data-v="SPLIT" onclick="pickFormat(this)">Split · Champion + Prospect</button>
+        <button type="button" data-v="KNOCKOUT" onclick="pickFormat(this)">Gugur langsung (tanpa grup)</button>
       </div>
+      <p style="font-size:11.5px;color:var(--muted);margin:6px 2px 0"><b>Gugur langsung</b>: tanpa babak grup — langsung bagan sistem gugur. Tambahkan pasangan di langkah <b>Players</b>, lalu di langkah <b>Standing &amp; Playoff</b> klik <b>🥊 Gugur langsung — seed dari peserta</b> untuk menyusun bagan (perebutan juara 3 otomatis ada). Langkah Group bisa dilewati.</p>
     </div>
     <div style="margin-top:14px" class="pick"><label>Sistem peringkat grup</label>
       <div class="seg" id="tRankMode">
@@ -718,6 +720,7 @@
       <button type="button" class="btn btn-primary" onclick="generatePlayoff()">Generate bracket (per group)</button>
       <button type="button" class="btn btn-primary" onclick="generatePlayoffOverall()">Generate top N (ranking)</button>
       <button type="button" class="btn btn-ghost" onclick="openSeedEditor()">🔧 Custom bracket (manual seeding)</button>
+      <button type="button" class="btn btn-ghost" onclick="openSeedEditorKnockout()" title="Gugur langsung tanpa grup: susun pasangan langsung ke bagan sistem gugur">🥊 Gugur langsung — seed dari peserta</button>
       <button type="button" class="btn btn-ghost" onclick="savePlayoffPlan()">Apply simulation mode</button>
       <button type="button" class="btn btn-ghost" onclick="resetPlayoff()">🗑 Delete bracket (back to simulation)</button>
       <button type="button" class="btn btn-ghost" onclick="loadPlayoff()">↻ Reload</button>
@@ -2416,6 +2419,21 @@ function collectPoBreaks(){
 // ---- Modified bracket: manual seeding editor ----
 // Ordered list of {entrantId, team, include}. Admin reorders & toggles who plays.
 let seedList = [];
+// Direct knockout ("gugur langsung"): seed the bracket straight from the category's
+// entrants — no group stage needed. Initial order is by seed ELO (strongest first);
+// panitia reorders manually (#1 vs #terakhir, dst) then Generate. Bronze (3rd-place)
+// is added automatically for 4+ pairs by the backend bracket builder.
+async function openSeedEditorKnockout(){
+  if(!state.tournament) return toast("Pilih kategori dulu", true);
+  try{
+    const { entrants } = await api("tournament/"+encodeURIComponent(state.tournament.tournamentId)+"/entrants");
+    if(!entrants || entrants.length<2) return toast("Perlu minimal 2 pasangan — tambahkan di langkah Players.", true);
+    const flat = entrants.slice().sort((a,b)=> ((parseInt(b.seedElo)||0)-(parseInt(a.seedElo)||0)));
+    seedList = flat.map(e=>({ entrantId:e.entrantId, team:(String(e.teamName||"").trim() || ((e.player1Name||"")+" + "+(e.player2Name||"")).trim() || e.entrantId), include:true }));
+    renderSeedEditor();
+    toast("Susun urutan "+seedList.length+" pasangan, lalu Generate bracket (seeding manual).");
+  }catch(e){ toast(e.message, true); }
+}
 async function openSeedEditor(){
   if(!state.tournament) return toast("Pilih kategori dulu", true);
   try{

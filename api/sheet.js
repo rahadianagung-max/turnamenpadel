@@ -5132,10 +5132,14 @@ async function tGeneratePlayoff(id, body) {
   const tRow = (tRes.data.values || []).find((x) => x[0] === id);
   if (!tRow) return respond(404, { error: "Tournament not found" });
   const format = tRow[4] || "SINGLE", N = parseInt(tRow[6]) || 2;
-  const groups = await computeTournamentStandings(sheets, id);
-  if (!groups.length) return respond(400, { error: "Belum ada grup/standing. Undi grup & input skor dulu." });
-
   const b0 = body || {};
+  // A manual seed order (knockout / "gugur langsung") builds a single-elimination
+  // bracket straight from the entrants, so NO group stage is required. Group-based
+  // and top-N seeding still need a completed group stage.
+  const customOrder = Array.isArray(b0.seedOrder) ? b0.seedOrder.map((x) => String(x || "").trim()).filter(Boolean) : [];
+  const groups = customOrder.length >= 2 ? [] : await computeTournamentStandings(sheets, id);
+  if (customOrder.length < 2 && !groups.length) return respond(400, { error: "Belum ada grup/standing. Undi grup & input skor dulu." });
+
   const sched = {
     startTime: b0.startTime || "09:00",
     numCourts: parseInt(b0.numCourts) || 1,
@@ -5162,10 +5166,9 @@ async function tGeneratePlayoff(id, body) {
   // Optional "top N overall" qualification (best teams by ranking across all
   // groups), otherwise the default per-group advancement (top N/group).
   const topOverall = parseInt(b0.topOverall) || 0;
-  // Modified bracket: an explicit custom seed order (array of entrantIds). The
-  // admin controls exactly who meets whom, so we keep the order as-is (no
+  // Modified / knockout bracket: an explicit custom seed order (array of entrantIds),
+  // parsed above. The admin controls the seeding, so we keep the order as-is (no
   // same-group separation) and build a single MAIN bracket from it.
-  const customOrder = Array.isArray(b0.seedOrder) ? b0.seedOrder.map((x) => String(x || "").trim()).filter(Boolean) : [];
   let built, summary;
   if (customOrder.length >= 2) {
     const b = buildBracket(customOrder, "MAIN", null);
@@ -5994,7 +5997,13 @@ async function tPublicEvent(eventId, opts) {
     // complete: real team names only appear once EVERY group match is scored, so
     // seeds are final. Until then, spectators see a placeholder projection.
     const hasScore = (v) => v !== "" && v !== null && v !== undefined && !isNaN(Number(v));
-    const groupComplete = groupMatches.length > 0 && groupMatches.every((m) => hasScore(m.scoreA) && hasScore(m.scoreB));
+    // Group stage is "complete" once every group match is scored. A direct-knockout
+    // ("gugur langsung") category has NO group matches — there it counts as complete the
+    // moment a bracket exists, so the real bracket + team names show publicly instead of
+    // staying stuck on an empty projection.
+    const groupComplete = groupMatches.length > 0
+      ? groupMatches.every((m) => hasScore(m.scoreA) && hasScore(m.scoreB))
+      : playoff.length > 0;
     // Projection source: if a real bracket was already generated, mirror its size
     // and tiers (so e.g. an 8-team bracket previews as 8 seeds) instead of the
     // default per-group preview; otherwise preview from the saved plan.
