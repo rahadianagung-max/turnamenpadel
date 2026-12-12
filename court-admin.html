@@ -99,6 +99,15 @@
   .team.win .nm{color:var(--accent);}
   .team .sin{width:52px; text-align:center; font-family:'Space Grotesk',monospace; font-size:17px; font-weight:700; background:#F1F5F9; border:1.5px solid var(--line); color:var(--text); border-radius:9px; padding:7px 4px; outline:none;}
   .team .sin:focus{border-color:var(--accent);}
+  /* Best-of-3 set scoring */
+  .bo3tag{font-family:'Space Grotesk',monospace; font-weight:800; font-size:10px; letter-spacing:.06em; color:#fff; background:var(--text); padding:2px 7px; border-radius:6px;}
+  .setins{display:inline-flex; gap:6px; margin-left:auto;}
+  .team .sin.set{width:44px; padding:7px 2px;}
+  .team .sin.set.opt{background:#F8FAFC; border-color:#CBD5E1; color:var(--muted);}
+  .sethdr{display:flex; gap:6px; justify-content:flex-end; margin:2px 0 4px;}
+  .sethdr span{width:44px; text-align:center; font-size:9.5px; font-weight:800; letter-spacing:.04em; color:var(--faint); text-transform:uppercase;}
+  .sethdr span.opt{color:var(--warn);}
+  .setfoot{font-size:11px; color:var(--muted); margin:6px 0 2px;}
   .sep{height:1px; background:var(--line); margin:1px 0;}
 
   /* Name & team editor */
@@ -360,12 +369,13 @@ function flattenCat(cat){
   const attach=(o,eidA,eidB)=>{ const a=ent[eidA]||{},b=ent[eidB]||{};
     o.aP1=a.player1||""; o.aP2=a.player2||""; o.aTeam=a.teamName||"";
     o.bP1=b.player1||""; o.bP2=b.player2||""; o.bTeam=b.teamName||""; return o; };
+  const sm = cat.scoreMode||"single";
   (cat.schedule||[]).forEach(m=>{
     out.push(attach({ kind:"group", tid:cat.tournamentId, matchId:m.matchId, court:parseInt(m.court)||0, slot:m.slot||0, time:m.time||"",
-      label:"Group "+(m.groupLabel||""), nameA:m.teamA, nameB:m.teamB, entrantA:m.entrantA, entrantB:m.entrantB, scoreA:m.scoreA, scoreB:m.scoreB, winner:m.winner, status:m.status }, m.entrantA, m.entrantB));
+      label:"Group "+(m.groupLabel||""), nameA:m.teamA, nameB:m.teamB, entrantA:m.entrantA, entrantB:m.entrantB, scoreA:m.scoreA, scoreB:m.scoreB, winner:m.winner, status:m.status, sets:m.sets||"", scoreMode:sm }, m.entrantA, m.entrantB));
   });
   (cat.playoff||[]).forEach(b=>{
-    const push=(m,slot,label)=>{ if(!m||!m.entrantA||!m.entrantB) return; out.push(attach({ kind:"playoff", tid:cat.tournamentId, matchId:m.matchId, court:parseInt(m.court)||0, slot:slot, time:m.time||"", label:label, nameA:m.teamA, nameB:m.teamB, entrantA:m.entrantA, entrantB:m.entrantB, scoreA:m.scoreA, scoreB:m.scoreB, winner:m.winner, status:m.status, round:m.round, idx:m.idx, numRounds:b.numRounds, bracket:b }, m.entrantA, m.entrantB)); };
+    const push=(m,slot,label)=>{ if(!m||!m.entrantA||!m.entrantB) return; out.push(attach({ kind:"playoff", tid:cat.tournamentId, matchId:m.matchId, court:parseInt(m.court)||0, slot:slot, time:m.time||"", label:label, nameA:m.teamA, nameB:m.teamB, entrantA:m.entrantA, entrantB:m.entrantB, scoreA:m.scoreA, scoreB:m.scoreB, winner:m.winner, status:m.status, round:m.round, idx:m.idx, numRounds:b.numRounds, bracket:b, sets:m.sets||"", scoreMode:sm }, m.entrantA, m.entrantB)); };
     (b.rounds||[]).forEach(r=>(r.matches||[]).forEach(m=>push(m,(parseInt(m.round)||0)*100+(m.idx||0),roundLabel(m.round,b.numRounds))));
     if(b.bronze) push(b.bronze,99999,"3rd Place");
   });
@@ -612,14 +622,34 @@ async function applySchedule(){
   try{ for(const w of plan){ for(const m of w.list){ await apiWithRetry("tournament/match/meta",{method:"PUT",body:{matchId:m.matchId,tournamentId:m.tid,court:String(m.court||""),time:w.time}}); } } toast("Jadwal tersimpan"); reload(); }
   catch(e){ toast("Gagal menyimpan jadwal: "+e.message,true); }
 }
+// Parse a stored best-of-3 detail string "6-4,3-6,6-2" -> [[6,4],[3,6],[6,2]].
+function parseSets(str){
+  return String(str||"").split(",").map(p=>p.trim()).filter(Boolean).map(p=>{
+    const m=/^(-?\d+)\s*-\s*(-?\d+)$/.exec(p); return m ? [parseInt(m[1],10),parseInt(m[2],10)] : null;
+  }).filter(Boolean);
+}
+// Set tally "2–1" from a detail string (from the side with more set wins first is NOT
+// implied — returns A–B order).
+function setsTally(str){ const s=parseSets(str); let a=0,b=0; s.forEach(([x,y])=>{ if(x>y)a++; else if(y>x)b++; }); return a+"–"+b; }
 function teamRow(cid,side,m){
   const nm = side==="a" ? m.nameA : m.nameB;
   const team = side==="a" ? m.aTeam : m.bTeam;
-  const sc = side==="a" ? m.scoreA : m.scoreB;
   const has=v=>v!=="" && v!=null;
   const done=m.status==="DONE";
   const win = done && String(m.winner)===String(side==="a"?m.entrantA:m.entrantB);
-  return `${team?`<div class="tnm" id="tnm-${side}-${cid}">${esc(team)}</div>`:""}
+  const tnmHtml = team?`<div class="tnm" id="tnm-${side}-${cid}">${esc(team)}</div>`:"";
+  if(String(m.scoreMode)==="bo3"){
+    const parsed = parseSets(m.sets); const gi = side==="a"?0:1;
+    const v=(i)=>{ const s=parsed[i]; return (s && s[gi]!=null) ? esc(String(s[gi])) : ""; };
+    const inp=(i,extra)=>`<input class="sin set ${extra||''}" id="${side}s${i+1}-${cid}" type="number" inputmode="numeric" min="0" value="${v(i)}">`;
+    return `${tnmHtml}
+    <div class="team ${win?'win':''}" id="row-${side}-${cid}">
+      <span class="nm" id="nm-${side}-${cid}">${esc(nm)}</span>
+      <span class="setins">${inp(0)}${inp(1)}${inp(2,'opt')}</span>
+    </div>`;
+  }
+  const sc = side==="a" ? m.scoreA : m.scoreB;
+  return `${tnmHtml}
     <div class="team ${win?'win':''}" id="row-${side}-${cid}">
       <span class="nm" id="nm-${side}-${cid}">${esc(nm)}</span>
       <input class="sin" id="${side}-${cid}" type="number" inputmode="numeric" min="0" value="${has(sc)?esc(String(sc)):""}">
@@ -630,10 +660,12 @@ function mcard(m,nums){
   const done=m.status==="DONE";
   const opts=nums.map(n=>`<option value="${n}" ${n===m.court?"selected":""}>${n}</option>`).join("")+(m.court?"":`<option value="0" selected>—</option>`);
   return `<div class="mcard ${done?'st-done':''}" id="card-${cid}">
-    <div class="mtop"><span class="cbig">${courtLabel(m.court,"COURT")}</span><span class="gbig">${esc(m.label)}</span>${m.catLabel?`<span class="mcat">${esc(m.catLabel)}</span>`:""}<span class="badge" id="badge-${cid}"></span></div>
+    <div class="mtop"><span class="cbig">${courtLabel(m.court,"COURT")}</span><span class="gbig">${esc(m.label)}</span>${m.catLabel?`<span class="mcat">${esc(m.catLabel)}</span>`:""}${String(m.scoreMode)==="bo3"?`<span class="bo3tag">BO3</span>`:""}<span class="badge" id="badge-${cid}"></span></div>
+    ${String(m.scoreMode)==="bo3"?`<div class="sethdr"><span>Set 1</span><span>Set 2</span><span class="opt">Set 3*</span></div>`:""}
     ${teamRow(cid,"a",m)}
     <div class="sep"></div>
     ${teamRow(cid,"b",m)}
+    ${String(m.scoreMode)==="bo3"?`<div class="setfoot">Menang 2 set dulu · Set 3 hanya kalau 1–1${m.sets?` · <b>Set ${setsTally(m.sets)}</b>`:""}</div>`:""}
     <div class="nameedit" id="edit-${cid}">
       <div class="grp"><div class="glab">Team A — players &amp; team name</div>
         <div class="row2"><input id="eaP1-${cid}" value="${esc(m.aP1)}" placeholder="Player 1"><input id="eaP2-${cid}" value="${esc(m.aP2)}" placeholder="Player 2"></div>
@@ -664,6 +696,7 @@ function setBadge(cid,st,label){ const b=$("badge-"+cid); if(b){ b.textContent=l
 
 async function saveScore(cid){
   const m=byCid[cid]; if(!m) return;
+  if(String(m.scoreMode)==="bo3") return saveScoreBo3(cid);
   const a=$("a-"+cid).value.trim(), b=$("b-"+cid).value.trim();
   if(a==="" && b===""){ toast("Enter both teams' scores",true); return; }
   if(a==="" || b===""){ toast("Both teams' scores are required",true); return; }
@@ -709,16 +742,55 @@ async function resetScore(cid){
   } else if(!confirm("Reset skor match ini? Skor akan dikosongkan dan status kembali ke belum selesai.")) return;
   setBadge(cid,"saving","⟳ Reset…");
   const path=m.kind==="playoff"?"tournament/playoff/match":"tournament/match";
+  const bo3=String(m.scoreMode)==="bo3";
   try{
-    await apiWithRetry(path,{method:"PUT",body:{matchId:m.matchId,tournamentId:m.tid,scoreA:"",scoreB:""}});
+    await apiWithRetry(path,{method:"PUT",body:Object.assign({matchId:m.matchId,tournamentId:m.tid,scoreA:"",scoreB:""}, bo3?{setsDetail:""}:{})});
     const ia=$("a-"+cid), ib=$("b-"+cid); if(ia) ia.value=""; if(ib) ib.value="";
+    if(bo3){ for(const s of ["a","b"]) for(let i=1;i<=3;i++){ const el=$(s+"s"+i+"-"+cid); if(el) el.value=""; } }
     const ra=$("row-a-"+cid), rb=$("row-b-"+cid); if(ra) ra.classList.remove("win"); if(rb) rb.classList.remove("win");
     const card=$("card-"+cid); if(card) card.classList.remove("st-done");
-    m.scoreA=""; m.scoreB=""; m.status="SCHEDULED"; m.winner="";
+    m.scoreA=""; m.scoreB=""; m.status="SCHEDULED"; m.winner=""; m.sets="";
     setBadge(cid,"empty","Not scored");
     toast("Skor di-reset");
     reload();
   }catch(e){ setBadge(cid,"error","⚠ Gagal"); toast("Gagal reset skor: "+e.message,true); }
+}
+// Best-of-3 score save: read up to 3 set rows, count set wins, finalize when a side
+// reaches 2 sets. scoreA/scoreB store the SET tally; the per-set games go to setsDetail.
+async function saveScoreBo3(cid){
+  const m=byCid[cid]; if(!m) return;
+  const readSet=(i)=>{ const a=$("as"+i+"-"+cid), b=$("bs"+i+"-"+cid); return { a:a?a.value.trim():"", b:b?b.value.trim():"" }; };
+  const sets=[]; let setsA=0, setsB=0;
+  for(let i=1;i<=3;i++){
+    if(setsA>=2||setsB>=2) break;            // best-of-3 already decided — ignore extra sets
+    const s=readSet(i);
+    if(s.a===""&&s.b==="") continue;
+    if(s.a===""||s.b===""){ toast("Lengkapi skor kedua tim di Set "+i+".",true); return; }
+    if(!isInt(s.a)||!isInt(s.b)){ toast("Skor set harus angka bulat.",true); return; }
+    const na=+s.a, nb=+s.b;
+    if(na===nb){ toast("Set "+i+" tidak boleh seri — tiap set harus ada pemenang.",true); return; }
+    sets.push([na,nb]); if(na>nb) setsA++; else setsB++;
+  }
+  if(setsA<2 && setsB<2){ toast("Belum ada pemenang — salah satu tim harus menang 2 set.",true); return; }
+  const detail=sets.map(s=>s[0]+"-"+s[1]).join(",");
+  const aw=setsA>setsB, bw=setsB>setsA;
+  if(m.kind==="playoff"){
+    const nw = aw?m.entrantA:(bw?m.entrantB:"");
+    if(m.winner && nw && String(nw)!==String(m.winner)){
+      const dn = downstreamDoneCount(m);
+      if(dn>0 && !confirm(`Mengubah pemenang match ini akan MERESET ${dn} match lanjutan (harus diinput ulang). Lanjut?`)) return;
+    }
+  }
+  setBadge(cid,"saving","⟳ Saving…");
+  const path=m.kind==="playoff"?"tournament/playoff/match":"tournament/match";
+  try{
+    await apiWithRetry(path,{method:"PUT",body:{matchId:m.matchId,tournamentId:m.tid,scoreA:String(setsA),scoreB:String(setsB),setsDetail:detail}});
+    const ra=$("row-a-"+cid), rb=$("row-b-"+cid); if(ra) ra.classList.toggle("win",aw); if(rb) rb.classList.toggle("win",bw);
+    const card=$("card-"+cid); if(card) card.classList.add("st-done"); setBadge(cid,"done","✓ Done");
+    m.scoreA=String(setsA); m.scoreB=String(setsB); m.status="DONE"; m.winner=aw?m.entrantA:m.entrantB; m.sets=detail;
+    toast(`Tersimpan — ${aw?m.nameA:m.nameB} (${setsA}–${setsB} set)`);
+    reload();
+  }catch(e){ setBadge(cid,"error","⚠ Gagal"); toast("Gagal simpan skor: "+e.message,true); }
 }
 async function saveMeta(cid){
   const m=byCid[cid]; if(!m) return;

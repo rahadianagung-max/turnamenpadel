@@ -143,6 +143,7 @@
   .team.w .pl{color:var(--accent);}
   .team .sc{margin-left:auto; font-family:var(--mono); font-size:22px; font-weight:700;}
   .team.w .sc{color:var(--accent);}
+  .setline{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--accent-ink,#C2410C);letter-spacing:.03em;margin-top:6px}
   .tname{flex-basis:100%; font-family:var(--display); font-weight:800; font-size:17px; letter-spacing:-.01em; line-height:1.15;}
   .team.w .tname{color:var(--accent);}
   .tplayers{flex-basis:100%; display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13.5px;
@@ -565,9 +566,10 @@ function renderSchedule(cat){
       + `<div class="team ${bw?'w':''}"><span class="nm">${teamNames(mc,m.entrantB,true)}</span><span class="sc">${done?esc(String(m.scoreB)):"–"}</span></div>`;
     if(done){
       // Auto-folded once the result is in; tap to expand.
+      const setline = m.sets ? `<div class="setline">${esc(String(m.sets).replace(/,/g,"  "))}</div>` : "";
       return `<details class="mrow done ${mine?'mine':''}">
-        <summary class="mfold"><span class="when"><span class="time">${ptime(m)}</span>${meta}</span><span class="foldscore">${esc(String(m.scoreA))}–${esc(String(m.scoreB))}</span></summary>
-        <div class="mfoldbody">${teams}</div></details>`;
+        <summary class="mfold"><span class="when"><span class="time">${ptime(m)}</span>${meta}</span><span class="foldscore">${esc(String(m.scoreA))}–${esc(String(m.scoreB))}${m.sets?' set':''}</span></summary>
+        <div class="mfoldbody">${teams}${setline}</div></details>`;
     }
     return `<div class="mrow ${liveNow?'live-now':''} ${mine?'mine':''}">
       <div class="top">
@@ -907,9 +909,10 @@ function pmatch(cat,m){
     if(m.court) parts.push(courtLabel(m.court));
   }
   const meta = parts.length ? `<div class="pmmeta">${parts.join(" · ")}</div>` : "";
+  const setline = (done && m.sets) ? `<div class="setline">${esc(String(m.sets).replace(/,/g,"  "))} <span style="opacity:.6">set</span></div>` : "";
   return `<div class="pmatch ${bye?'bye':''}">${meta}
     <div class="pline ${aw?'w':''}"><span class="pnm">${nameA}</span><span class="sc">${bye?'BYE':scA}</span></div>
-    <div class="pline ${bw?'w':''}"><span class="pnm">${nameB}</span><span class="sc">${scB}</span></div></div>`;
+    <div class="pline ${bw?'w':''}"><span class="pnm">${nameB}</span><span class="sc">${scB}</span></div>${setline}</div>`;
 }
 
 // Court display label: custom per-event name ("Linea Court") if set, else "<prefix> N".

@@ -334,6 +334,7 @@
   .prow .pcourt{display:flex; align-items:center; gap:6px;}
   .prow .ctinp{width:46px; text-align:center; padding:4px; font-family:'Space Mono',monospace;}
   .prow .prow-main{display:grid; grid-template-columns:1fr auto; gap:10px; align-items:center;}
+  .psetdetail{grid-column:1 / -1; font-family:'JetBrains Mono','Space Grotesk',monospace; font-size:12px; font-weight:700; color:var(--accent-ink,#C2410C); letter-spacing:.02em; padding-top:2px;}
 
   /* Logged-in identity in header */
   .who{display:flex; align-items:center; gap:10px;}
@@ -526,6 +527,13 @@
         <button type="button" data-v="pct" onclick="pickTieMode(this)">Persentase</button>
       </div>
       <p style="font-size:11.5px;color:var(--muted);margin:6px 2px 0"><b>Lama (selisih poin)</b> — default: seri → head-to-head → selisih game (PD) → game masuk (PF) → game kebobolan (PA). <b>Persentase</b> (sesuai dokumen aturan): seri 2 tim → head-to-head; seri 3+ tim → % game menang; lalu PD/PF/PA.</p>
+    </div>
+    <div style="margin-top:14px" class="pick"><label>Mode skor per match</label>
+      <div class="seg" id="tScoreMode">
+        <button type="button" class="active" data-v="single" onclick="pickScoreMode2(this)">1 skor (game)</button>
+        <button type="button" data-v="bo3" onclick="pickScoreMode2(this)">Best-of-3 set</button>
+      </div>
+      <p style="font-size:11.5px;color:var(--muted);margin:6px 2px 0"><b>1 skor</b> (default): satu angka per tim seperti biasa. <b>Best-of-3 set</b>: tiap match menang 2 set dulu — input skor tiap set di <b>Scorer Desk</b>; peringkat grup pakai jumlah set menang → selisih set. Bisa untuk semua format.</p>
     </div>
     <div class="actions">
       <button type="button" class="btn btn-primary" onclick="createTournament()">Create category</button>
@@ -1111,6 +1119,10 @@ function pickTieMode(btn){
   state.tieMode = btn.dataset.v;
   [...document.querySelectorAll("#tTieMode button")].forEach(b=>b.classList.toggle("active", b===btn));
 }
+function pickScoreMode2(btn){
+  state.scoreMode = btn.dataset.v;
+  [...document.querySelectorAll("#tScoreMode button")].forEach(b=>b.classList.toggle("active", b===btn));
+}
 function pickSchedMode(btn){
   state.schedMode = btn.dataset.v;
   [...document.querySelectorAll("#schMode button")].forEach(b=>b.classList.toggle("active", b===btn));
@@ -1299,7 +1311,7 @@ async function createTournament(){
   try{
     const { tournamentId } = await api("tournament", { method:"POST", body:{
       eventId: state.event.eventId, category: category,
-      level: level, format: state.format, rankMode: state.rankMode || "wins", tieMode: state.tieMode || "pd",
+      level: level, format: state.format, rankMode: state.rankMode || "wins", tieMode: state.tieMode || "pd", scoreMode: state.scoreMode || "single",
       groupSizeTarget: size, advancersPerGroup: val("tAdv"), adminUsername: (state.session && state.session.username) || "",
     }});
     toast("Kategori dibuat");
@@ -2543,12 +2555,13 @@ function prow(m, numRounds){
       <input id="tm-${m.matchId}" type="time" value="${esc(tval)}" style="width:96px" />
       <button type="button" class="btn btn-ghost btn-sm" onclick="saveMeta('${m.matchId}','p')">set</button></span>
   </div>`;
+  const setsLine = m.sets ? `<div class="psetdetail mono" title="Skor per set (best-of-3)">${esc(String(m.sets).replace(/,/g," · "))}</div>` : "";
   const main = ready ? `<div class="prow-main">${teams}
     <div class="pscore">
       <input id="pa-${m.matchId}" type="number" inputmode="numeric" value="${(m.scoreA!==""&&m.scoreA!=null)?esc(String(m.scoreA)):""}" />
       <input id="pb-${m.matchId}" type="number" inputmode="numeric" value="${(m.scoreB!==""&&m.scoreB!=null)?esc(String(m.scoreB)):""}" />
       <button type="button" class="btn btn-primary btn-sm psave" onclick="savePlayoffScore('${m.matchId}')">✓</button>
-    </div></div>`
+    </div>${setsLine}</div>`
     : `<div class="prow-main">${teams}<span class="byebadge">menunggu</span></div>`;
   return `<div class="prow card ${done?'done':''}">${meta}${main}</div>`;
 }
