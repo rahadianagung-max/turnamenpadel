@@ -98,6 +98,15 @@
     transition:border-color .15s, box-shadow .15s;
   }
   .teamrow .sin:focus{border-color:var(--accent); box-shadow:0 0 0 3px rgba(255,106,0,.14);}
+  /* Best-of-3 set scoring */
+  .bo3tag{font-family:'Space Mono',monospace; font-weight:700; font-size:10px; letter-spacing:.06em; color:var(--bg); background:var(--accent2); padding:2px 7px; border-radius:6px;}
+  .setins{display:inline-flex; gap:8px; margin-left:auto;}
+  .teamrow .sin.set{width:60px; font-size:21px; padding:9px 4px;}
+  .teamrow .sin.set.opt{background:#0C0C0E; border-color:#232327; color:var(--muted);}
+  .sethdr{display:flex; gap:8px; justify-content:flex-end; margin:2px 0 6px;}
+  .sethdr span{width:60px; text-align:center; font-family:'Space Mono',monospace; font-size:10px; font-weight:700; letter-spacing:.04em; color:var(--faint); text-transform:uppercase;}
+  .sethdr span.opt{color:var(--accent2);}
+  .setfoot{font-size:12px; color:var(--muted); margin:8px 0 2px;}
   .teamsep{height:1px; background:var(--line); margin:2px 0;}
   .btn{font-family:inherit; font-weight:700; font-size:15px; border:none; border-radius:var(--r-sm);
     padding:13px; cursor:pointer; transition:transform .08s, filter .15s; display:flex; align-items:center; justify-content:center; gap:8px; width:100%; margin-top:10px;}
@@ -205,7 +214,9 @@ async function flushQueue(manual){
       setUiStatus(item.matchId,"saving");
       try{
         const path = item.kind==="playoff" ? "tournament/playoff/match" : "tournament/match";
-        await apiWithRetry(path, { method:"PUT", body:{ matchId:item.matchId, tournamentId:item.tournamentId, scoreA:item.scoreA, scoreB:item.scoreB }});
+        const body = { matchId:item.matchId, tournamentId:item.tournamentId, scoreA:item.scoreA, scoreB:item.scoreB };
+        if(item.setsDetail!==undefined) body.setsDetail=item.setsDetail;   // best-of-3 per-set detail
+        await apiWithRetry(path, { method:"PUT", body });
         setUiStatus(item.matchId,"done");
       }catch(e){
         if(e.fatal){ setUiStatus(item.matchId,"error"); toast(`Skor ditolak server: ${e.message}`, true); }
@@ -265,6 +276,9 @@ function roundLabel(round, numRounds){
   return "Babak "+r;
 }
 function catLabel(c){ return { MD:"Men's Doubles", WD:"Women's Doubles", MIXED:"Mixed" }[c] || c || ""; }
+// Best-of-3 helpers: parse "6-4,3-6,6-2" -> [[6,4],[3,6],[6,2]]; tally "A–B".
+function parseSets(str){ return String(str||"").split(",").map(p=>p.trim()).filter(Boolean).map(p=>{ const m=/^(-?\d+)\s*-\s*(-?\d+)$/.exec(p); return m?[parseInt(m[1],10),parseInt(m[2],10)]:null; }).filter(Boolean); }
+function setsTally(str){ const s=parseSets(str); let a=0,b=0; s.forEach(([x,y])=>{ if(x>y)a++; else if(y>x)b++; }); return a+"–"+b; }
 
 function flatten(payload, court){
   const out=[];
@@ -277,7 +291,7 @@ function flatten(payload, court){
       out.push({ kind:"group", tid:cat.tournamentId, cat:clabel, matchId:m.matchId, court:m.court, slot:m.slot||0, time:m.time,
         label:"Grup "+(m.groupLabel||""), nameA:m.teamA, nameB:m.teamB, entrantA:m.entrantA, entrantB:m.entrantB,
         teamNameA:teamNameOf(m.entrantA), teamNameB:teamNameOf(m.entrantB),
-        scoreA:m.scoreA, scoreB:m.scoreB, winner:m.winner, status:m.status });
+        scoreA:m.scoreA, scoreB:m.scoreB, winner:m.winner, status:m.status, scoreMode:(cat.scoreMode||"single"), sets:(m.sets||"") });
     });
     (cat.playoff||[]).forEach(b=>{
       const push=(m,slot,label)=>{
@@ -286,7 +300,7 @@ function flatten(payload, court){
         out.push({ kind:"playoff", tid:cat.tournamentId, cat:clabel, matchId:m.matchId, court:m.court, slot:slot, time:m.time,
           label:label, nameA:m.teamA, nameB:m.teamB, entrantA:m.entrantA, entrantB:m.entrantB,
           teamNameA:teamNameOf(m.entrantA), teamNameB:teamNameOf(m.entrantB),
-          scoreA:m.scoreA, scoreB:m.scoreB, winner:m.winner, status:m.status });
+          scoreA:m.scoreA, scoreB:m.scoreB, winner:m.winner, status:m.status, scoreMode:(cat.scoreMode||"single"), sets:(m.sets||"") });
       };
       (b.rounds||[]).forEach(r=> (r.matches||[]).forEach(m=> push(m, (parseInt(m.round)||0)*100+(m.idx||0), roundLabel(m.round,b.numRounds)) ));
       if(b.bronze) push(b.bronze, 99999, "Perebutan Juara 3");
@@ -323,12 +337,31 @@ function render(){
 function scoreCard(m){
   const cid=cssid(m.matchId);
   const has=v=>v!=="" && v!=null;
-  const sa=has(m.scoreA)?esc(String(m.scoreA)):"", sb=has(m.scoreB)?esc(String(m.scoreB)):"";
   const done=m.status==="DONE";
   const aw=done && String(m.winner)===String(m.entrantA), bw=done && String(m.winner)===String(m.entrantB);
   const meta=`<span class="cat">${esc(m.cat)}</span><span class="gl">${esc(m.label)}${m.time?" · "+esc(fmtTime(m.time)):""}</span>`;
   // When a pair has a custom team name, show it as the title with the players as a smaller subline.
   const nmHtml=(name,teamName)=> teamName ? `<span class="tname">${esc(teamName)}</span><span class="tsub">${esc(name)}</span>` : esc(name);
+  const bo3 = String(m.scoreMode)==="bo3";
+  if(bo3){
+    const parsed=parseSets(m.sets);
+    const v=(gi,i)=>{ const s=parsed[i]; return (s && s[gi]!=null) ? esc(String(s[gi])) : ""; };
+    const inp=(side,gi,i)=>`<input class="sin set ${i===2?'opt':''}" id="${side}s${i+1}-${cid}" type="number" inputmode="numeric" min="0" value="${v(gi,i)}" data-cid="${cid}" />`;
+    const row=(side,gi,name,team,win)=>`<div class="teamrow ${win?'win':''}" id="row-${side}-${cid}">
+      <span class="nm">${nmHtml(name,team)}</span>
+      <span class="setins">${inp(side,gi,0)}${inp(side,gi,1)}${inp(side,gi,2)}</span>
+    </div>`;
+    return `<div class="scard ${done?'st-done is-scored':''}" id="card-${cid}" data-mid="${esc(m.matchId)}">
+      <div class="scard-top">${meta}<span class="bo3tag">BO3</span><span class="badge" id="badge-${cid}"></span></div>
+      <div class="sethdr"><span>Set 1</span><span>Set 2</span><span class="opt">Set 3*</span></div>
+      ${row("a",0,m.nameA,m.teamNameA,aw)}
+      <div class="teamsep"></div>
+      ${row("b",1,m.nameB,m.teamNameB,bw)}
+      <div class="setfoot">Menang 2 set dulu · Set 3 hanya kalau 1–1${m.sets?` · <b>Set ${setsTally(m.sets)}</b>`:""}</div>
+      <button type="button" class="btn btn-primary" onclick="saveScore('${cid}')">${done?"Revisi skor":"Simpan skor"}</button>
+    </div>`;
+  }
+  const sa=has(m.scoreA)?esc(String(m.scoreA)):"", sb=has(m.scoreB)?esc(String(m.scoreB)):"";
   return `<div class="scard ${done?'st-done is-scored':''}" id="card-${cid}" data-mid="${esc(m.matchId)}">
     <div class="scard-top">${meta}<span class="badge" id="badge-${cid}"></span></div>
     <div class="teamrow ${aw?'win':''}" id="row-a-${cid}">
@@ -355,6 +388,7 @@ function initStatus(m){
 }
 function saveScore(cid){
   const m=byCid[cid]; if(!m) return;
+  if(String(m.scoreMode)==="bo3") return saveScoreBo3(cid);
   const ela=$("a-"+cid), elb=$("b-"+cid);
   const a=ela.value.trim(), b=elb.value.trim();
   if(a==="" && b===""){ toast("Isi skor kedua tim dulu", true); ela.focus(); return; }
@@ -369,6 +403,33 @@ function saveScore(cid){
   enqueue({ id:uid(), kind:m.kind, matchId:m.matchId, tournamentId:m.tid, scoreA:a, scoreB:b, ts:Date.now(), attempts:0 });
   setUiStatus(m.matchId,"pending");
   toast(na===nb?"Skor seri disimpan — mengirim…":`Skor disimpan — ${aw?(m.teamNameA||m.nameA):(m.teamNameB||m.nameB)}`);
+  flushQueue();
+}
+// Best-of-3: read up to 3 set rows, count set wins, finalise at 2 sets. scoreA/scoreB
+// carry the SET tally; per-set games go to setsDetail (queued through the offline queue).
+function saveScoreBo3(cid){
+  const m=byCid[cid]; if(!m) return;
+  const readSet=(i)=>{ const a=$("as"+i+"-"+cid), b=$("bs"+i+"-"+cid); return { a:a?a.value.trim():"", b:b?b.value.trim():"" }; };
+  const sets=[]; let setsA=0,setsB=0;
+  for(let i=1;i<=3;i++){
+    if(setsA>=2||setsB>=2) break;
+    const s=readSet(i);
+    if(s.a===""&&s.b==="") continue;
+    if(s.a===""||s.b===""){ toast("Lengkapi skor kedua tim di Set "+i, true); return; }
+    if(!isInt(s.a)||!isInt(s.b)){ toast("Skor set harus angka bulat", true); return; }
+    const na=+s.a, nb=+s.b;
+    if(na>MAX_REASONABLE || nb>MAX_REASONABLE){ if(!confirm(`Skor set ${na}–${nb} tidak biasa. Yakin?`)) return; }
+    if(na===nb){ toast("Set "+i+" tidak boleh seri — tiap set ada pemenang", true); return; }
+    sets.push([na,nb]); if(na>nb) setsA++; else setsB++;
+  }
+  if(setsA<2 && setsB<2){ toast("Belum ada pemenang — salah satu tim harus menang 2 set", true); return; }
+  const detail=sets.map(s=>s[0]+"-"+s[1]).join(",");
+  const aw=setsA>setsB, bw=setsB>setsA;
+  const rowA=$("row-a-"+cid), rowB=$("row-b-"+cid);
+  if(rowA) rowA.classList.toggle("win",aw); if(rowB) rowB.classList.toggle("win",bw);
+  enqueue({ id:uid(), kind:m.kind, matchId:m.matchId, tournamentId:m.tid, scoreA:String(setsA), scoreB:String(setsB), setsDetail:detail, ts:Date.now(), attempts:0 });
+  setUiStatus(m.matchId,"pending");
+  toast(`Skor disimpan — ${aw?(m.teamNameA||m.nameA):(m.teamNameB||m.nameB)} (${setsA}–${setsB} set)`);
   flushQueue();
 }
 function applyFilter(){
