@@ -144,6 +144,8 @@
   .team .sc{margin-left:auto; font-family:var(--mono); font-size:22px; font-weight:700;}
   .team.w .sc{color:var(--accent);}
   .setline{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--accent-ink,#C2410C);letter-spacing:.03em;margin-top:6px}
+  .koopp{display:flex;flex-direction:column;gap:12px;margin-top:10px}
+  .kooppitem .koorl{font-family:var(--mono);font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:4px}
   .tname{flex-basis:100%; font-family:var(--display); font-weight:800; font-size:17px; letter-spacing:-.01em; line-height:1.15;}
   .team.w .tname{color:var(--accent);}
   .tplayers{flex-basis:100%; display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13.5px;
@@ -440,9 +442,14 @@ function renderTabs(){
        <select id="catSelect" class="catsel" aria-label="Category" onchange="setCat(this.value)">${cats.map((c,i)=>
         `<option value="${i}" ${i===state.cat?"selected":""}>${esc(catTabLabel(c))}</option>`).join("")}</select>`
     : "";
+  const curCat = cats[state.cat];
+  // Direct-knockout (no group stage) → no Group/Standing tab.
+  const noGroups = !(curCat && curCat.groups && curCat.groups.length);
+  if(noGroups && state.view==="standings") state.view="schedule";
   const labels = { schedule:"Order of Play", standings:"Group / Standing", bracket:"Bracket" };
+  const views = noGroups ? ["schedule","bracket"] : ["schedule","standings","bracket"];
   document.getElementById("subtabs").innerHTML = `<div class="subtabs">
-    ${["schedule","standings","bracket"].map(v=>`<div class="subtab ${v===state.view?'on':''}" onclick="setView('${v}')">${labels[v]}</div>`).join("")}
+    ${views.map(v=>`<div class="subtab ${v===state.view?'on':''}" onclick="setView('${v}')">${labels[v]}</div>`).join("")}
   </div>
   <p class="tap-hint">Tap your name to <b>claim your profile</b> and complete your data on Trekkr.</p>`;
 }
@@ -453,6 +460,8 @@ function renderBody(){
   const cat = state.data.categories[state.cat];
   const el = document.getElementById("body");
   if(!cat){ el.innerHTML='<p class="empty">No category yet.</p>'; return; }
+  const noGroups = !(cat.groups && cat.groups.length);
+  if(state.view==="standings" && noGroups) state.view="schedule";
   if(state.view==="schedule") el.innerHTML = renderSchedule(cat);
   else if(state.view==="standings") el.innerHTML = renderStandings(cat);
   else el.innerHTML = renderBracket(cat);
@@ -469,6 +478,20 @@ function wibEpoch(dateStr, min){ // tanggal "YYYY-MM-DD" + menit-dalam-hari WIB 
 }
 function epochToWibStr(ms){ const d=new Date(ms); const min=(d.getUTCHours()*60 + d.getUTCMinutes() + 7*60) % 1440; const h=Math.floor(min/60), m=min%60; return (h<10?"0":"")+h+":"+(m<10?"0":"")+m; }
 function renderSchedule(cat){
+  // Direct knockout ("gugur langsung"): no group schedule — the Order of Play IS the
+  // bracket matches, listed chronologically (round label + court/time + teams/score).
+  if(!(cat.groups && cat.groups.length)){
+    const b = (cat.playoff||[])[0];
+    if(!b || !b.rounds || !b.rounds.length) return '<p class="empty">Bagan belum dibuat. Tunggu panitia menyusun bracket.</p>';
+    const all=[];
+    (b.rounds||[]).forEach(r=>(r.matches||[]).forEach(m=>{ if(m.status!=="BYE") all.push(Object.assign({_rl:roundLabel(r.round,b.numRounds)}, m)); }));
+    if(b.bronze && b.bronze.status!=="BYE") all.push(Object.assign({_rl:roundLabel("BRONZE",b.numRounds)}, b.bronze));
+    if(!all.length) return '<p class="empty">Belum ada pertandingan terjadwal.</p>';
+    const tmn=m=>{ const s=fmtTime(m.time); if(!s) return 1e9; const p=String(s).split(":"); return (parseInt(p[0])||0)*60+(parseInt(p[1])||0); };
+    const dk=m=>String(m.date||(state.data.event&&state.data.event.date)||"");
+    all.sort((x,y)=> dk(x).localeCompare(dk(y)) || (tmn(x)-tmn(y)) || ((x.court||0)-(y.court||0)));
+    return `<div class="koopp">${all.map(m=>`<div class="kooppitem"><div class="koorl">${esc(m._rl||"")}</div>${pmatch(cat,m)}</div>`).join("")}</div>`;
+  }
   const anySchedule = (state.data.categories||[]).some(c=>c.schedule && c.schedule.length);
   if(!anySchedule) return '<p class="empty">Group stage schedule not available yet.</p>';
   const pred = predictTimes();
