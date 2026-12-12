@@ -847,7 +847,10 @@ const netlifyHandler = async (event) => {
     if (path === "tournament/archived-events" && method === "GET") return await tListArchivedEvents();
     if (path.startsWith("tournament/event/") && path.endsWith("/public") && method === "GET") {
       const live = params.live === "1" || params.live === "true";
-      return await tPublicEvent(decodeURIComponent(path.replace("tournament/event/", "").replace("/public", "")), { live });
+      // Admin surfaces (Scorer Desk) pass fresh=1 to bypass the CDN cache so an edit
+      // (names/score/schedule) is visible on the very next reload, not after s-maxage.
+      const fresh = params.fresh === "1" || params.fresh === "true";
+      return await tPublicEvent(decodeURIComponent(path.replace("tournament/event/", "").replace("/public", "")), { live, fresh });
     }
     if (path.startsWith("tournament/event/") && path.endsWith("/schedule") && method === "GET") {
       return await tGetEventSchedule(decodeURIComponent(path.replace("tournament/event/", "").replace("/schedule", "")));
@@ -5928,7 +5931,9 @@ async function tPublicEvent(eventId, opts) {
   // Live polling is now edge-cacheable for a few seconds: concurrent viewers of
   // the same event share ONE cached response instead of each hitting Sheets. 8s is
   // well under the TV/mobile poll interval, so the board still feels live.
-  const cc = (opts && opts.live)
+  const cc = (opts && opts.fresh)
+    ? "no-store"
+    : (opts && opts.live)
     ? "public, s-maxage=8, stale-while-revalidate=25"
     : "public, s-maxage=20, stale-while-revalidate=40";
 

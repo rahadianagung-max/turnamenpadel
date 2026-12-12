@@ -413,7 +413,9 @@ function addMin(t,min){ const b=tkey(t); if(b>=1e9) return ""; const x=((b+min)%
 async function load(){
   $("tabCourts").innerHTML='<p class="empty">Loading…</p>';
   try{
-    const payload=await api(`tournament/event/${encodeURIComponent(state.eventId)}/public?live=1`);
+    // Admin desk: bypass the CDN cache (fresh=1 → no-store) and add a unique token so
+    // an edit (names/score/schedule) shows on the next reload instead of the cached copy.
+    const payload=await api(`tournament/event/${encodeURIComponent(state.eventId)}/public?live=1&fresh=1&_=${Date.now()}`);
     state.payload=payload;
     state.event=payload.event||null;
     state.numCourts=Math.max(1,(payload.event&&payload.event.numCourts)||1);
