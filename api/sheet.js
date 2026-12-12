@@ -5882,12 +5882,16 @@ function playoffBracketsView(all, nm, setsOf) {
 async function tGetPlayoff(id) {
   const sheets = getSheets();
   await ensureTabs(sheets);
-  const brP = await sheets.spreadsheets.values.batchGet({ spreadsheetId: SHEET_ID, ranges: [`${TABS.t_groups}!A2:G`, `${TABS.t_matches}!A2:Q`, `${TABS.t_tournaments}!A2:L`, `${TABS.players}!A2:D`] });
+  const brP = await sheets.spreadsheets.values.batchGet({ spreadsheetId: SHEET_ID, ranges: [`${TABS.t_groups}!A2:G`, `${TABS.t_matches}!A2:Q`, `${TABS.t_tournaments}!A2:L`, `${TABS.players}!A2:D`, `${TABS.t_entrants}!A2:K`] });
   const vrP = brP.data.valueRanges || [];
   const grVals = (vrP[0] && vrP[0].values) || [], mVals = (vrP[1] && vrP[1].values) || [], tVals = (vrP[2] && vrP[2].values) || [];
   const dmap = buildDisplayMap((vrP[3] && vrP[3].values) || []);
+  const enVals = (vrP[4] && vrP[4].values) || [];
   const names = {};
   const groupSize = {};
+  // Names from the live entrant records first (so direct-knockout brackets, which have
+  // no group rows, still resolve), then overridden by the group draw snapshot.
+  for (const x of enVals) if (x[0] === id && x[1]) names[x[1]] = displayPair(dmap, x[2], x[4]);
   for (const x of grVals) if (x[0] === id) { names[x[3]] = displayPair(dmap, x[4], x[5]); groupSize[x[2]] = (groupSize[x[2]] || 0) + 1; }
   const nm = (eid) => (eid ? (names[eid] || eid) : "");
   // Group membership (entrant ids per label) for standings-based clinch math.
@@ -5991,6 +5995,10 @@ async function tPublicEvent(eventId, opts) {
     const liveById = {};
     for (const x of enRows) { if (x[0] === tid && x[1]) liveById[x[1]] = { player1: String(x[2] || "").trim(), player2: String(x[4] || "").trim(), seedElo: parseInt(x[6]) || 0, teamName: String(x[10] || "").trim() }; }
     const entrants = {}, members = new Map();
+    // Seed from the live entrant records so names resolve even with NO group rows
+    // (direct-knockout / "gugur langsung"). Group rows below still override with the
+    // draw snapshot for group-based formats.
+    for (const eid in liveById) entrants[eid] = liveById[eid];
     for (const x of grRows) {
       entrants[x[3]] = liveById[x[3]] || { player1: x[4] || "", player2: x[5] || "", seedElo: parseInt(x[6]) || 0, teamName: "" };
       const l = x[2]; if (!members.has(l)) members.set(l, []); members.get(l).push(x[3]);
