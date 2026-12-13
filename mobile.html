@@ -144,6 +144,13 @@
   .team .sc{margin-left:auto; font-family:var(--mono); font-size:22px; font-weight:700;}
   .team.w .sc{color:var(--accent);}
   .setline{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--accent-ink,#C2410C);letter-spacing:.03em;margin-top:6px}
+  /* Best-of-3 per-set score columns (team row), winner of each set bold */
+  .sets{display:inline-flex;gap:10px;margin-left:auto;align-items:center}
+  .sets .st{min-width:15px;text-align:center;font-family:var(--mono);font-size:19px;font-weight:600;color:var(--slate-500,#64748B)}
+  .sets .st.w{color:var(--slate-900,#0F172A);font-weight:800}
+  .pline.w .sets .st.w,.team.w .sets .st.w{color:var(--accent)}
+  .sets .st.e{color:var(--slate-300,#CBD5E1);font-weight:600}
+  .setcap{font-family:var(--mono);font-size:11px;font-weight:700;color:var(--slate-500,#64748B);letter-spacing:.04em}
   .koopp{display:flex;flex-direction:column;gap:12px;margin-top:10px}
   .kooppitem .koorl{font-family:var(--mono);font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:4px}
   .tname{flex-basis:100%; font-family:var(--display); font-weight:800; font-size:17px; letter-spacing:-.01em; line-height:1.15;}
@@ -402,6 +409,16 @@ function dispName(n){ const p=state.data&&state.data.players&&state.data.players
 // Convert a combined "A + B" team string to display nicknames.
 function dispPair(team){ return String(team||"").split(/\s*\+\s*/).filter(Boolean).map(dispName).join(" + "); }
 function plink(name){ if(!name) return ""; return `<a class="pl" href="${PASSPORT}${slug(name)}" target="_blank" rel="noopener noreferrer">${esc(dispName(name))}</a>`; }
+// ---- Best-of-3 per-set rendering ----
+function moParseSets(str){ return String(str||"").split(",").map(p=>p.trim()).filter(Boolean).map(p=>{ const m=/^(-?\d+)\s*-\s*(-?\d+)$/.exec(p); return m?[parseInt(m[1],10),parseInt(m[2],10)]:null; }).filter(Boolean); }
+// Per-team set cells: each set's games for `side` ("a"/"b"), winner of the set bold.
+function setCells(str, side){
+  const s=moParseSets(str); const gi=side==="a"?0:1, oi=side==="a"?1:0;
+  const n=Math.min(3, Math.max(2, s.length)); let out="";
+  for(let i=0;i<n;i++){ const p=s[i]; if(!p){ out+='<span class="st e">·</span>'; } else { const w=p[gi]>p[oi]; out+=`<span class="st ${w?'w':''}">${p[gi]}</span>`; } }
+  return `<span class="sets">${out}</span>`;
+}
+function setTally(str){ const s=moParseSets(str); let a=0,b=0; s.forEach(([x,y])=>{ if(x>y)a++; else if(y>x)b++; }); return a+"–"+b; }
 function teamNames(cat, entrantId, withAv){
   const e = cat.entrants[entrantId];
   if(!e) return entrantId ? esc(entrantId) : '<span class="tbd">TBD</span>';
@@ -584,15 +601,17 @@ function renderSchedule(cat){
     const mine = mineSel && matchHasPlayer(mc,m,mineSel);
     const tag = tagCat ? ` · ${esc(catTabLabel(mc))}` : "";
     const meta = `<span class="gl">${courtLabel(m.court)} · Group ${esc(m.groupLabel)}${tag}</span>`;
-    const teams = `<div class="team ${aw?'w':''}"><span class="nm">${teamNames(mc,m.entrantA,true)}</span><span class="sc">${done?esc(String(m.scoreA)):"–"}</span></div>`
+    const bo3 = done && m.sets;
+    const scCell = (side,sc)=> bo3 ? setCells(m.sets,side) : `<span class="sc">${done?esc(String(sc)):"–"}</span>`;
+    const teams = `<div class="team ${aw?'w':''}"><span class="nm">${teamNames(mc,m.entrantA,true)}</span>${scCell("a",m.scoreA)}</div>`
       + `<div class="vs">vs</div>`
-      + `<div class="team ${bw?'w':''}"><span class="nm">${teamNames(mc,m.entrantB,true)}</span><span class="sc">${done?esc(String(m.scoreB)):"–"}</span></div>`;
+      + `<div class="team ${bw?'w':''}"><span class="nm">${teamNames(mc,m.entrantB,true)}</span>${scCell("b",m.scoreB)}</div>`;
     if(done){
       // Auto-folded once the result is in; tap to expand.
-      const setline = m.sets ? `<div class="setline">${esc(String(m.sets).replace(/,/g,"  "))}</div>` : "";
+      const foldsc = bo3 ? (setTally(m.sets)+" set") : (esc(String(m.scoreA))+"–"+esc(String(m.scoreB)));
       return `<details class="mrow done ${mine?'mine':''}">
-        <summary class="mfold"><span class="when"><span class="time">${ptime(m)}</span>${meta}</span><span class="foldscore">${esc(String(m.scoreA))}–${esc(String(m.scoreB))}${m.sets?' set':''}</span></summary>
-        <div class="mfoldbody">${teams}${setline}</div></details>`;
+        <summary class="mfold"><span class="when"><span class="time">${ptime(m)}</span>${meta}</span><span class="foldscore">${foldsc}</span></summary>
+        <div class="mfoldbody">${teams}</div></details>`;
     }
     return `<div class="mrow ${liveNow?'live-now':''} ${mine?'mine':''}">
       <div class="top">
@@ -924,18 +943,20 @@ function pmatch(cat,m){
   const bw = done && String(m.winner)===String(m.entrantB);
   const nameA = m.entrantA ? teamNames(cat,m.entrantA,true) : '<span class="tbd">TBD</span>';
   const nameB = m.entrantB ? teamNames(cat,m.entrantB,true) : '<span class="tbd">TBD</span>';
-  const scA = done?esc(String(m.scoreA)):""; const scB = done?esc(String(m.scoreB)):"";
+  const bo3 = done && m.sets;
+  const cellA = bo3 ? setCells(m.sets,"a") : `<span class="sc">${bye?'BYE':(done?esc(String(m.scoreA)):'')}</span>`;
+  const cellB = bo3 ? setCells(m.sets,"b") : `<span class="sc">${done?esc(String(m.scoreB)):''}</span>`;
   const parts=[];
+  if(bo3) parts.push(`<span class="setcap">${setTally(m.sets)} set</span>`);
   if(!bye){
     if(m.date) parts.push(matchDateLabel(m));
     if(m.time) parts.push(esc(fmtTime(m.time)));
     if(m.court) parts.push(courtLabel(m.court));
   }
   const meta = parts.length ? `<div class="pmmeta">${parts.join(" · ")}</div>` : "";
-  const setline = (done && m.sets) ? `<div class="setline">${esc(String(m.sets).replace(/,/g,"  "))} <span style="opacity:.6">set</span></div>` : "";
   return `<div class="pmatch ${bye?'bye':''}">${meta}
-    <div class="pline ${aw?'w':''}"><span class="pnm">${nameA}</span><span class="sc">${bye?'BYE':scA}</span></div>
-    <div class="pline ${bw?'w':''}"><span class="pnm">${nameB}</span><span class="sc">${scB}</span></div>${setline}</div>`;
+    <div class="pline ${aw?'w':''}"><span class="pnm">${nameA}</span>${cellA}</div>
+    <div class="pline ${bw?'w':''}"><span class="pnm">${nameB}</span>${cellB}</div></div>`;
 }
 
 // Court display label: custom per-event name ("Linea Court") if set, else "<prefix> N".
