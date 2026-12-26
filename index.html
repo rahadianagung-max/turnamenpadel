@@ -211,6 +211,8 @@ h1,h2,h3{margin:0}
 .spin{width:16px;height:16px;border:2px solid rgba(15,23,42,.3);border-top-color:var(--ink);border-radius:50%;display:inline-block;animation:sp .7s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 [hidden]{display:none!important}
+  .dari-game{background:#101828;color:#fff;border-radius:14px;padding:12px 16px;font-size:15px;line-height:1.5;margin:0}
+  .dari-game[hidden]{display:none}
 </style>
 <script defer src="/ga.js"></script>
 </head>
@@ -223,9 +225,9 @@ h1,h2,h3{margin:0}
     <span><span class="nm">TURNAMENPADEL</span><span class="tg">PADEL TOURNAMENT ENGINE</span></span>
   </a>
   <nav class="nav">
-    <a href="#cara-kerja">How it works</a>
-    <a href="#layanan">Services &amp; pricing</a>
-    <a href="#kalkulator">Duration calculator</a>
+    <a href="#cara-kerja">Cara kerja</a>
+    <a href="#layanan">Layanan &amp; harga</a>
+    <a href="#kalkulator">Kalkulator durasi</a>
     <a href="#faq">FAQ</a>
   </nav>
 </header>
@@ -234,31 +236,32 @@ h1,h2,h3{margin:0}
 <!-- HERO -->
 <section id="top" class="hero">
   <div class="hero-col">
-    <span class="eyebrow-pill">FOR ORGANIZERS, VENUES &amp; PADEL CLUBS</span>
-    <h1>Your tournament. <span class="hl">We run the show.</span></h1>
-    <p class="lede">Pick your level of service — a tournament system run remotely, a full on-site crew, or a full organizer that takes you from planning to the final point.</p>
+    <p class="dari-game" id="dariGame" hidden><b>Dari Juragan Padel?</b> Yang di game cuma simulasi. Di sini turnamennya sungguhan.</p>
+    <span class="eyebrow-pill">UNTUK PENYELENGGARA, VENUE &amp; KLUB PADEL</span>
+    <h1>Bikin turnamen padel? <span class="hl">Kami yang jalankan.</span></h1>
+    <p class="lede">Undian, jadwal, live score, sampai tampilan TV. Pilih sistemnya saja, tambah tim di lokasi, atau serahkan semuanya dari perencanaan sampai poin terakhir.</p>
     <div class="hero-ctas">
-      <button type="button" class="btn btn--primary btn--lg" data-open="Belum yakin, butuh konsultasi">Submit your tournament</button>
-      <a href="#layanan" class="btn btn--lg btn--outline">Compare 3 services</a>
+      <button type="button" class="btn btn--primary btn--lg" data-open="Belum yakin, butuh konsultasi">Ajukan turnamenmu</button>
+      <a href="#layanan" class="btn btn--lg btn--outline">Bandingkan 3 layanan</a>
     </div>
     <div class="trustline">
-      <span>✓ Full organizer · On-site crew · Remote system</span>
-      <span>✓ System from <strong>Rp500K</strong> per tournament</span>
-      <span>✓ No app install</span>
+      <span>✓ Untuk turnamen internal klub sampai antar-venue</span>
+      <span>✓ Sistem mulai <strong>Rp500 ribu</strong> per turnamen</span>
+      <span>✓ Peserta tidak perlu install app</span>
     </div>
   </div>
   <div class="hero-visual">
     <img class="hero-shot" src="/img/tv-display.png" width="1280" height="720" loading="eager"
          alt="Live TV display turnamen padel TurnamenPadel — skor tiap court, grup standings, dan up next secara real-time">
-    <span class="cap">Live TV display · court-by-court score, real-time</span>
+    <span class="cap">Tampilan TV live · skor tiap court, real-time</span>
   </div>
 </section>
 
 <!-- STATS -->
 <section class="sec" style="display:flex;flex-direction:column;gap:32px">
   <div class="head-stack" style="gap:10px">
-    <span class="kicker">PROVEN ON COURT</span>
-    <h2 class="h2">The numbers so far</h2>
+    <span class="kicker">SUDAH TERBUKTI DI LAPANGAN</span>
+    <h2 class="h2">Sejauh ini</h2>
   </div>
   <div class="cards" id="statCards"></div>
 </section>
@@ -267,28 +270,28 @@ h1,h2,h3{margin:0}
 <section id="cara-kerja" class="band band--white">
   <div class="sec-inner" style="display:flex;flex-direction:column;gap:40px">
     <div class="head-stack">
-      <span class="kicker">HOW IT WORKS</span>
-      <h2 class="h2">One engine, every service</h2>
-      <p class="lead17">Apa pun service-nya, match day jalan di engine TurnamenPadel. Bedanya cuma seberapa banyak yang kami handle.</p>
+      <span class="kicker">CARA KERJA</span>
+      <h2 class="h2">Satu sistem untuk semua layanan</h2>
+      <p class="lead17">Apa pun layanannya, hari pertandingan jalan di sistem TurnamenPadel. Bedanya cuma seberapa banyak yang kami urus.</p>
     </div>
     <div class="cards">
       <div class="step">
         <img class="shot-img" src="/img/mobile-player.png" width="640" height="844" loading="lazy"
              alt="Peserta lihat jadwal dan pair di HP lewat browser, tanpa install app">
-        <div class="body"><span class="kicker">1 · PRE-EVENT</span><h3>Final player list masuk</h3>
+        <div class="body"><span class="kicker">1 · SEBELUM ACARA</span><h3>Daftar pemain final masuk</h3>
           <ul><li>List pair per kategori</li><li>Jumlah court &amp; jam booking</li><li>Kami hitung durasi &amp; set up format</li></ul></div>
       </div>
       <div class="step">
         <img class="shot-img" src="/img/draw-wheel.png" width="1200" height="806" loading="lazy"
              alt="Spin-the-Wheel draw: pair diundah ke grup secara acak dan transparan">
-        <div class="body"><span class="kicker">2 · DRAW DAY</span><h3>Draw yang transparan</h3>
-          <ul><li>Spin-the-Wheel, bisa di-livestream</li><li>Schedule &amp; court auto-generated</li><li>Order of play dikirim ke peserta</li></ul></div>
+        <div class="body"><span class="kicker">2 · HARI UNDIAN</span><h3>Undian yang transparan</h3>
+          <ul><li>Spin-the-Wheel, bisa di-livestream</li><li>Jadwal &amp; court dibuat otomatis</li><li>Urutan main dikirim ke peserta</li></ul></div>
       </div>
       <div class="step">
         <img class="shot-img" src="/img/scorer-desk.png" width="900" height="1241" loading="lazy"
              alt="Scorer desk: input skor per court, status match done dan to play">
-        <div class="body"><span class="kicker">3 · MATCH DAY</span><h3>Live score everywhere</h3>
-          <ul><li>Scorer input score dari HP</li><li>Scorer desk dashboard</li><li>Live display di TV / LED venue</li></ul></div>
+        <div class="body"><span class="kicker">3 · HARI PERTANDINGAN</span><h3>Live score di mana-mana</h3>
+          <ul><li>Scorer isi skor dari HP</li><li>Scorer desk dashboard</li><li>Live display di TV / LED venue</li></ul></div>
       </div>
     </div>
   </div>
@@ -298,7 +301,7 @@ h1,h2,h3{margin:0}
 <section id="kalkulator" class="sec">
   <div class="calc">
     <div class="calc-col">
-      <span class="kicker">FREE · NO SIGN-UP</span>
+      <span class="kicker">GRATIS · TANPA DAFTAR</span>
       <h2>Turnamenmu butuh berapa jam?</h2>
       <p class="lead17">Input kategori, group per kategori, pair per group, dan court. Estimasi sudah termasuk babak grup + playoff sampai perebutan juara 3.</p>
     </div>
@@ -318,7 +321,7 @@ h1,h2,h3{margin:0}
         </label>
       </div>
       <div class="calc-est">
-        <span class="lbl">ESTIMATE</span>
+        <span class="lbl">PERKIRAAN</span>
         <span class="val"><span id="calcHours">± 4.5 jam</span></span>
         <span class="calc-meta" id="calcMeta"></span>
         <span class="calc-parts" id="calcParts"></span>
@@ -332,46 +335,46 @@ h1,h2,h3{margin:0}
 <section id="layanan" class="band band--white">
   <div class="sec-inner" style="display:flex;flex-direction:column;gap:40px">
     <div class="head-stack">
-      <span class="kicker">SERVICES &amp; PRICING</span>
-      <h2 class="h2">Pilih seberapa banyak yang kami handle</h2>
-      <p class="lead17">Tiga level service, satu engine yang sama di match day.</p>
+      <span class="kicker">LAYANAN &amp; HARGA</span>
+      <h2 class="h2">Pilih seberapa banyak yang kami urus</h2>
+      <p class="lead17">Tiga pilihan layanan, satu sistem yang sama di hari pertandingan.</p>
     </div>
     <div class="cards" style="align-items:stretch;gap:24px">
 
       <div class="svc svc--dark">
         <div style="display:flex;flex-direction:column;gap:6px">
-          <span class="tag">SERVICE 1</span><h3>Full Tournament Organizer</h3>
-          <p class="desc">End-to-end, A sampai Z — Anda tinggal datang di match day.</p>
+          <span class="tag">LAYANAN 1</span><h3>Full Tournament Organizer</h3>
+          <p class="desc">Semua kami urus dari A sampai Z. Kamu tinggal datang di hari pertandingan.</p>
         </div>
-        <div class="price"><span class="big">Based on brief &amp; scale</span><span class="sub">Custom quotation setelah konsultasi</span></div>
+        <div class="price"><span class="big">Sesuai kebutuhan &amp; skala</span><span class="sub">Penawaran harga setelah konsultasi</span></div>
         <ul>
-          <li>✓ Planning &amp; tournament format</li><li>✓ Budgeting</li><li>✓ Pengurusan sanction ke PBPI</li>
-          <li>✓ Court booking</li><li>✓ Player registration</li><li>✓ Referee, scorer desk &amp; tournament director</li>
-          <li>✓ Full TurnamenPadel system</li><li>✓ Execution sampai match day selesai</li>
+          <li>✓ Perencanaan &amp; format turnamen</li><li>✓ Anggaran</li><li>✓ Pengurusan sanction ke PBPI</li>
+          <li>✓ Booking court</li><li>✓ Pendaftaran pemain</li><li>✓ Referee, scorer desk &amp; tournament director</li>
+          <li>✓ Sistem TurnamenPadel lengkap</li><li>✓ Pelaksanaan sampai pertandingan selesai</li>
         </ul>
-        <button type="button" class="btn btn--lg btn--ondark" data-open="Full Tournament Organizer">Book a consultation</button>
+        <button type="button" class="btn btn--lg btn--ondark" data-open="Full Tournament Organizer">Jadwalkan konsultasi</button>
       </div>
 
       <div class="svc svc--accent">
         <div style="display:flex;flex-direction:column;gap:6px">
-          <span class="tag">SERVICE 2</span><h3>System + On-site Crew</h3>
-          <p class="desc">Anda handle peserta &amp; venue, kami run match day langsung di lokasi.</p>
+          <span class="tag">LAYANAN 2</span><h3>System + On-site Crew</h3>
+          <p class="desc">Kamu urus peserta &amp; venue, tim kami menjalankan pertandingan langsung di lokasi.</p>
         </div>
-        <div class="price"><span class="big">Based on brief &amp; scale</span><span class="sub">Custom quotation setelah konsultasi</span></div>
+        <div class="price"><span class="big">Sesuai kebutuhan &amp; skala</span><span class="sub">Penawaran harga setelah konsultasi</span></div>
         <ul><li>✓ Referee</li><li>✓ Scorer desk</li><li>✓ Tournament director</li><li>✓ Spin-the-Wheel draw</li><li>✓ Auto schedule &amp; order of play</li><li>✓ Scorer page + Live TV display</li></ul>
-        <div class="req">Requirement: player list sudah final &amp; ready to draw.</div>
-        <button type="button" class="btn btn--primary btn--lg" data-open="System + On-site Crew">Submit your tournament</button>
+        <div class="req">Syarat: daftar pemain sudah final &amp; siap diundi.</div>
+        <button type="button" class="btn btn--primary btn--lg" data-open="System + On-site Crew">Ajukan turnamenmu</button>
       </div>
 
       <div class="svc">
         <div style="display:flex;flex-direction:column;gap:6px">
-          <span class="tag">SERVICE 3</span><h3>Remote System</h3>
-          <p class="desc">We run the system remotely, tim Anda pegang lapangan.</p>
+          <span class="tag">LAYANAN 3</span><h3>Remote System</h3>
+          <p class="desc">Kami jalankan sistemnya dari jauh, timmu pegang lapangan.</p>
         </div>
-        <div class="price"><span class="big big--rp">Rp500.000 <span style="font-size:15px;font-weight:600;color:var(--muted)">/ turnamen</span></span><span class="sub">Excl. operator &amp; referee</span></div>
+        <div class="price"><span class="big big--rp">Rp500.000 <span style="font-size:15px;font-weight:600;color:var(--muted)">/ turnamen</span></span><span class="sub">Belum termasuk operator &amp; wasit</span></div>
         <ul><li>✓ Duration estimate &amp; format setup</li><li>✓ Spin-the-Wheel draw</li><li>✓ Auto schedule &amp; order of play</li><li>✓ Scorer page + organizer dashboard</li><li>✓ Live TV display</li></ul>
-        <div class="req">Requirement: player list sudah final &amp; ready to draw.</div>
-        <button type="button" class="btn btn--lg btn--outline" data-open="Remote System">Submit your tournament</button>
+        <div class="req">Syarat: daftar pemain sudah final &amp; siap diundi.</div>
+        <button type="button" class="btn btn--lg btn--outline" data-open="Remote System">Ajukan turnamenmu</button>
       </div>
 
     </div>
@@ -387,10 +390,10 @@ h1,h2,h3{margin:0}
 <!-- FINAL CTA -->
 <section id="kontak" class="final band">
   <div class="final-inner">
-    <h2>Punya rencana turnamen? Let's talk.</h2>
-    <p>Isi form singkat — service yang diminati, tanggal, dan estimasi skala. Tim kami akan reach out untuk bahas next steps.</p>
-    <button type="button" class="btn btn--primary btn--lg" data-open="Belum yakin, butuh konsultasi">Submit your tournament</button>
-    <span class="fine">Kami reach out dalam 1×24 jam di hari kerja.</span>
+    <h2>Punya rencana turnamen? Ceritakan ke kami.</h2>
+    <p>Isi form singkat: layanan yang diminati, tanggal, dan perkiraan skala. Tim kami akan menghubungimu untuk langkah berikutnya.</p>
+    <button type="button" class="btn btn--primary btn--lg" data-open="Belum yakin, butuh konsultasi">Ajukan turnamenmu</button>
+    <span class="fine">Kami hubungi dalam 1×24 jam di hari kerja.</span>
   </div>
 </section>
 </main>
@@ -399,7 +402,7 @@ h1,h2,h3{margin:0}
 <footer id="pemain" class="ftr">
   <div class="ftr-inner">
     <div style="display:flex;flex-direction:column;gap:6px">
-      <span style="font-weight:800">Player?</span>
+      <span style="font-weight:800">Kamu pemain?</span>
       <a href="https://trekkr.online" style="font-size:15px;font-weight:600">Cari turnamen di trekkr.online →</a>
     </div>
     <div class="ftr-links">
@@ -417,11 +420,11 @@ h1,h2,h3{margin:0}
     <button type="button" class="mclose" id="mClose" aria-label="Tutup">×</button>
     <div id="mBody">
       <div style="display:flex;flex-direction:column;gap:6px">
-        <h2 id="mTitle">Submit your tournament</h2>
-        <p class="msub">Tim kami akan reach out dalam 1×24 jam di hari kerja.</p>
+        <h2 id="mTitle">Ajukan turnamenmu</h2>
+        <p class="msub">Tim kami akan menghubungimu dalam 1×24 jam di hari kerja.</p>
       </div>
       <form class="mform" id="mForm" novalidate>
-        <label class="fld" for="f-service">Service yang diminati *
+        <label class="fld" for="f-service">Layanan yang diminati *
           <select id="f-service">
             <option>Full Tournament Organizer</option>
             <option>System + On-site Crew</option>
@@ -445,10 +448,10 @@ h1,h2,h3{margin:0}
         </label>
         <label class="chk" id="chkWrap" for="f-final" hidden>
           <input type="checkbox" id="f-final">
-          <span>Player list per kategori sudah final &amp; ready to draw.<br><span class="note">Wajib untuk System + On-site Crew &amp; Remote System.</span></span>
+          <span>Daftar pemain per kategori sudah final &amp; siap diundi.<br><span class="note">Wajib untuk System + On-site Crew &amp; Remote System.</span></span>
         </label>
         <div class="mmsg" id="mMsg"></div>
-        <button type="submit" class="btn btn--primary btn--block" style="min-height:52px;font-size:16px" id="mSubmit">Submit</button>
+        <button type="submit" class="btn btn--primary btn--block" style="min-height:52px;font-size:16px" id="mSubmit">Kirim</button>
         <span class="mfine">Data hanya dipakai untuk follow up turnamen ini.</span>
       </form>
     </div>
@@ -463,13 +466,27 @@ h1,h2,h3{margin:0}
   // GA4 event helper (no-op kalau gtag belum/ tidak ada).
   function track(name, params){ try{ if(window.gtag) window.gtag("event", name, params||{}); }catch(e){} }
 
+  /* ---- asal pengunjung: ?ref= / ?utm_* / situs perujuk, disimpan selama tab terbuka ----
+     Hanya nama sumbernya; ikut ke catatan lead supaya tim tahu lead datang dari mana. */
+  var ASAL=(function(){
+    var KEY="tp_asal", q=new URLSearchParams(location.search), lama="";
+    function bersih(s){ return String(s||"").toLowerCase().replace(/[^a-z0-9._-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,40); }
+    try{ lama=sessionStorage.getItem(KEY)||""; }catch(e){}
+    var baru=[q.get("ref")||q.get("utm_source"),q.get("utm_campaign"),q.get("utm_content")].map(bersih).filter(Boolean).join(" / ");
+    if(!baru&&!lama){ try{ var h=new URL(document.referrer).hostname.replace(/^www\./,""); if(h&&h!==location.hostname.replace(/^www\./,"")) baru=bersih(h); }catch(e){} }
+    if(baru){ try{ sessionStorage.setItem(KEY,baru); }catch(e){} }
+    return baru||lama;
+  })();
+  var DARI_GAME=/^juragan-padel/.test(ASAL);
+  if(DARI_GAME) document.getElementById("dariGame").hidden=false;
+
   /* ---- stats: tournaments run · matches played · players (live from DB) ---- */
   /* Fallback seeds so the section never renders empty if the API is slow/down.
      Real values come from /api/landing-stats (match ledger + players). */
   var HOME_STATS={ tournaments:23, matches:3429, players:2478 };
   function renderStats(){
     var el=document.getElementById("statCards"); if(!el) return;
-    var items=[["tournaments","tournaments run"],["matches","matches played"],["players","players"]];
+    var items=[["tournaments","turnamen dijalankan"],["matches","match dimainkan"],["players","pemain"]];
     var html="";
     items.forEach(function(it){
       var v=HOME_STATS[it[0]];
@@ -489,10 +506,10 @@ h1,h2,h3{margin:0}
 
   /* ---- FAQ (render only answered) ---- */
   var FAQ=[
-    {q:"Termasuk player registration?", a:"Untuk System + On-site Crew dan Remote System: tidak, kami mulai dari player list yang sudah final. Untuk Full Tournament Organizer: yes, A sampai Z termasuk registration."},
-    {q:"Peserta perlu install app?", a:"Nope. Peserta, scorer, dan TV cukup buka browser."},
-    {q:"Paling lambat submit kapan?", a:"Idealnya H-7 sebelum event supaya format & jadwal matang. Untuk System + On-site Crew dan Remote System, player list final paling lambat H-2 sebelum draw day."},
-    {q:"Bisa untuk internal club tournament?", a:"Bisa. Dari fun tournament internal klub sampai open tournament antar-venue — format & skala kami sesuaikan dengan jumlah pair dan court yang ada."}
+    {q:"Termasuk pendaftaran pemain?", a:"Untuk System + On-site Crew dan Remote System: tidak, kami mulai dari daftar pemain yang sudah final. Untuk Full Tournament Organizer: ya, pendaftaran termasuk."},
+    {q:"Peserta perlu install app?", a:"Tidak. Peserta, scorer, dan TV cukup buka browser."},
+    {q:"Paling lambat mengajukan kapan?", a:"Idealnya H-7 sebelum event supaya format & jadwal matang. Untuk System + On-site Crew dan Remote System, daftar pemain final paling lambat H-2 sebelum hari undian."},
+    {q:"Bisa untuk turnamen internal klub?", a:"Bisa. Dari fun tournament internal klub sampai open tournament antar-venue — format & skala kami sesuaikan dengan jumlah pair dan court yang ada."}
   ];
   (function(){
     var el=document.getElementById("faqList"); if(!el) return;
@@ -556,7 +573,7 @@ h1,h2,h3{margin:0}
     if(!name||!email||!phone){ msg.innerHTML='<span style="color:var(--warn)">Nama, email, dan No. HP wajib diisi.</span>'; return; }
     if(!/.+@.+\..+/.test(email)){ msg.innerHTML='<span style="color:var(--warn)">Email tidak valid.</span>'; return; }
     if(digits<9){ msg.innerHTML='<span style="color:var(--warn)">Nomor HP minimal 9 digit.</span>'; return; }
-    if(!chkWrap.hidden && !chk.checked){ msg.innerHTML='<span style="color:var(--warn)">Untuk service ini, player list harus sudah final & ready to draw.</span>'; return; }
+    if(!chkWrap.hidden && !chk.checked){ msg.innerHTML='<span style="color:var(--warn)">Untuk layanan ini, daftar pemain harus sudah final & siap diundi.</span>'; return; }
     msg.innerHTML="";
     busy=true; submitBtn.disabled=true; submitBtn.innerHTML='<span class="spin"></span> Mengirim…';
 
@@ -564,6 +581,7 @@ h1,h2,h3{margin:0}
     var desc=document.getElementById("f-desc").value.trim();
     var notesParts=[];
     if(desc) notesParts.push(desc);
+    if(ASAL) notesParts.push("[Asal: "+(DARI_GAME?"game Juragan Padel, ":"")+ASAL+"]");
     if(!chkWrap.hidden) notesParts.push("[Player list final: "+(chk.checked?"Ya":"Tidak")+"]");
     // Map ke endpoint lead yang sudah ada (/api/leads) — tanpa perubahan backend.
     var body={
@@ -574,17 +592,17 @@ h1,h2,h3{margin:0}
     fetch(BASE+"/leads",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
       .then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error((d&&d.error)||("HTTP "+r.status)); return d; }); })
       .then(function(){
-        track("generate_lead",{ service: service, method: "submit_modal" });
+        track("generate_lead",{ service: service, method: "submit_modal", asal: ASAL||"langsung" });
         document.getElementById("mBody").innerHTML=
           '<div style="display:flex;flex-direction:column;gap:14px;text-align:center;padding:12px 0">'+
           '<div style="font-size:40px">✅</div>'+
-          '<h2 style="font-size:24px;font-weight:800">Thanks!</h2>'+
-          '<p style="font-size:15px;line-height:1.6;color:var(--muted)">Tim kami akan reach out dalam 1×24 jam di hari kerja.</p>'+
+          '<h2 style="font-size:24px;font-weight:800">Terima kasih!</h2>'+
+          '<p style="font-size:15px;line-height:1.6;color:var(--muted)">Tim kami akan menghubungimu dalam 1×24 jam di hari kerja.</p>'+
           '<button type="button" class="btn btn--primary btn--block" style="min-height:48px" id="mDone">Tutup</button></div>';
         var d=document.getElementById("mDone"); if(d) d.addEventListener("click",closeModal);
       })
       .catch(function(err){
-        busy=false; submitBtn.disabled=false; submitBtn.textContent="Submit";
+        busy=false; submitBtn.disabled=false; submitBtn.textContent="Kirim";
         msg.innerHTML='<span style="color:var(--warn)">Gagal mengirim: '+esc(err.message)+'. Coba lagi.</span>';
       });
   });
