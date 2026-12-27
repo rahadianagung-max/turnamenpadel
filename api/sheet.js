@@ -727,6 +727,10 @@ const netlifyHandler = async (event) => {
     const params = event.queryStringParameters || {};
 
     // --- ROUTES ---
+    // Social-crawler Open Graph for an event's public URL. vercel.json routes only
+    // known social-preview user-agents to /api/sheet.js?ogx=<slug>; humans and
+    // search engines keep the static event.html untouched.
+    if (params.ogx && method === "GET") return await ogEventShare(params.ogx, params);
     if (path === "settings" && method === "GET") return await getSettings();
     if (path === "settings" && method === "POST") return await setSetting(body);
     if (path === "upcoming" && method === "GET") return await getUpcoming();
@@ -1030,6 +1034,10 @@ const netlifyHandler = async (event) => {
       return await regPassportResolve(params);
     if (path.startsWith("reg/share/") && method === "GET")
       return await regShare(decodeURIComponent(path.replace("reg/share/", "")), params);
+    // Social-crawler Open Graph for an event's public URL. vercel.json routes only
+    // known social-preview user-agents here; humans/search engines keep event.html.
+    if (path.startsWith("ogx/") && method === "GET")
+      return await ogEventShare(decodeURIComponent(path.replace("ogx/", "")), params);
     if (path.startsWith("reg/roster-public/") && method === "GET")
       return await regRosterPublic(decodeURIComponent(path.replace("reg/roster-public/", "")));
     if (path.startsWith("reg/roster/") && method === "GET")
@@ -1316,7 +1324,7 @@ async function getSitemap() {
   const base = "https://turnamenpadel.com";
   const xmlEsc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c]));
   const slug = (s) => String(s || "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
-  const staticPaths = ["/", "/simulasi", "/mexicano"];
+  const staticPaths = ["/", "/simulasi", "/mexicano", "/draw", "/rules"];
   const eventPaths = [];
   try {
     const sheets = getSheets();
@@ -8469,6 +8477,28 @@ async function regEditPlayer(eventId, body, params) {
 // Shareable link with rich preview (Open Graph): WhatsApp/social crawlers read
 // these meta tags to show the event FLYER + a short description. Humans are
 // redirected (JS + meta-refresh) to the real event page.
+// Resolve an event's public slug (or raw eventId) to its eventId the same way
+// event.html does — exact eventId match first, then frozen-slug / name-slug match
+// (last hit wins) — then reuse regShare() to emit the flyer-based Open Graph page.
+// Only known social-preview crawlers reach this (vercel.json user-agent routing);
+// anything unresolved falls through to a generic TurnamenPadel preview + redirect.
+async function ogEventShare(rawSlug, params) {
+  const raw = String(rawSlug || "").trim();
+  let eventId = "";
+  try {
+    const sheets = getSheets(); await ensureTabs(sheets);
+    const r = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: `${TABS.t_events}!A2:W` });
+    const rows = r.data.values || [];
+    if (rows.some((x) => x[0] === raw)) {
+      eventId = raw;
+    } else {
+      const s = eventSlugify(raw);
+      const hits = rows.filter((x) => ((String(x[22] || "").trim().toLowerCase()) || eventSlugify(x[1])) === s);
+      if (hits.length) eventId = hits[hits.length - 1][0];
+    }
+  } catch (e) {}
+  return await regShare(eventId || raw, { s: raw });
+}
 async function regShare(eventId, params) {
   const site = REG_PUBLIC_BASE || "https://turnamenpadel.com";
   const slug = String((params && params.s) || eventId || "").trim();

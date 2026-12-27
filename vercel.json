@@ -44,12 +44,14 @@
     { "source": "/admin/:id", "destination": "/admin-event.html" },
     { "source": "/kelola", "destination": "/admin-event.html" },
     { "source": "/kelola/:id", "destination": "/admin-event.html" },
+    { "source": "/event/:slug", "has": [{ "type": "header", "key": "user-agent", "value": ".*(facebookexternalhit|facebookcatalog|Facebot|Twitterbot|WhatsApp|TelegramBot|Slackbot|Slack-ImgProxy|Discordbot|LinkedInBot|Pinterest|redditbot|Embedly|Iframely|vkShare|SkypeUriPreview|flipboard|Google-AMPHTML|Bitlybot|Tumblr).*" }], "destination": "/api/sheet.js?ogx=:slug" },
     { "source": "/event/:slug", "destination": "/event.html" },
     { "source": "/preview/:slug", "destination": "/event.html" },
     { "source": "/event2/:slug", "destination": "/event.html" },
     { "source": "/daftar-preview/:slug", "destination": "/daftar.html" },
     { "source": "/peserta/:slug", "destination": "/peserta.html" },
     { "source": "/players/:slug", "destination": "/peserta.html" },
+    { "source": "/:slug", "has": [{ "type": "header", "key": "user-agent", "value": ".*(facebookexternalhit|facebookcatalog|Facebot|Twitterbot|WhatsApp|TelegramBot|Slackbot|Slack-ImgProxy|Discordbot|LinkedInBot|Pinterest|redditbot|Embedly|Iframely|vkShare|SkypeUriPreview|flipboard|Google-AMPHTML|Bitlybot|Tumblr).*" }], "destination": "/api/sheet.js?ogx=:slug" },
     { "source": "/:slug", "destination": "/event.html" }
   ]
 }
