@@ -1460,8 +1460,25 @@ function pickJersey(input){
     if(prev) prev.innerHTML='<img src="'+REG_JERSEY_DATA+'" alt="jersey chart" style="max-height:170px;max-width:100%;border:1px solid var(--line);border-radius:10px;display:block">'; };
   rd.readAsDataURL(f);
 }
+// Players-eligibility rules as an uploaded image (optional alternative to the text).
+var REG_ELIG_DATA="";
+function pickEligImg(input){
+  var f=input.files&&input.files[0]; if(!f) return;
+  var rd=new FileReader();
+  rd.onload=function(){ REG_ELIG_DATA=rd.result;
+    var prev=document.getElementById("rb_elig_prev");
+    if(prev) prev.innerHTML='<img src="'+REG_ELIG_DATA+'" alt="eligibility" style="max-height:220px;max-width:100%;border:1px solid var(--line);border-radius:10px;display:block">'; };
+  rd.readAsDataURL(f);
+}
+function clearEligImg(){
+  REG_ELIG_DATA="";
+  var u=document.getElementById("rb_elig_url"); if(u) u.value="";
+  var fl=document.getElementById("rb_elig_file"); if(fl) fl.value="";
+  var prev=document.getElementById("rb_elig_prev");
+  if(prev) prev.innerHTML='<span class="muted" style="font-size:12px">Belum ada gambar.</span>';
+}
 function renderRegBuilder(cfg, status){
-  cfg=cfg||{}; REG_FLYER_DATA=""; REG_JERSEY_DATA=""; const tl=cfg.timeline||{}, pay=cfg.payment||{}, f=cfg.fields||{}, cats=cfg.categories||{};
+  cfg=cfg||{}; REG_FLYER_DATA=""; REG_JERSEY_DATA=""; REG_ELIG_DATA=""; const tl=cfg.timeline||{}, pay=cfg.payment||{}, f=cfg.fields||{}, cats=cfg.categories||{};
   const dflt=(k,d)=> (f[k]===undefined? d : !!f[k]);
   const ts=state.tournaments||[];
   const catRows = ts.length ? ts.map(t=>{
@@ -1508,6 +1525,12 @@ function renderRegBuilder(cfg, status){
     </label></div>
     <div class="f"><label>Players eligibility <span class="muted" style="font-weight:400">— tab "Players eligibility" di halaman event</span></label>
       <textarea id="rb_eligibility" rows="5" placeholder="Siapa yang boleh ikut — syarat level/ELO, gender, usia, domisili, dsb.">${esc(cfg.eligibility||"")}</textarea></div>
+    <div class="f"><label>Players eligibility (gambar) <span class="muted" style="font-weight:400">— opsional: unggah gambar aturan sebagai ganti/pelengkap teks di atas</span></label>
+      <input id="rb_elig_file" type="file" accept="image/*" onchange="pickEligImg(this)">
+      <div class="muted" style="font-size:12px;margin-top:3px">Maks 3,5 MB · JPG/PNG. Bila ada, gambar tampil di tab "Players eligibility"; teks tetap tampil di bawahnya.</div>
+      <input id="rb_elig_url" type="hidden" value="${esc(cfg.eligibilityImage||"")}">
+      <div id="rb_elig_prev" style="margin-top:8px">${cfg.eligibilityImage?`<img src="${esc(driveImg(cfg.eligibilityImage))}" alt="eligibility" referrerpolicy="no-referrer" style="max-height:220px;max-width:100%;border:1px solid var(--line);border-radius:10px;display:block">`:'<span class="muted" style="font-size:12px">Belum ada gambar.</span>'}</div>
+      <button type="button" class="ghost" style="margin-top:8px;font-size:12px;padding:5px 10px" onclick="clearEligImg()">Hapus gambar</button></div>
     <div class="f" style="margin-top:6px"><label style="display:flex;align-items:center;gap:8px;font-weight:600">
       <input type="checkbox" id="rb_hide_elig" style="width:auto" ${cfg.hideEligibility?"checked":""}>
       Sembunyikan halaman "A few quick questions" di form pendaftaran <span class="muted" style="font-weight:400">— halaman Persiapan pendaftaran &amp; pilih kategori tetap ada; setelah pilih kategori peserta langsung ke input pemain</span>
@@ -1765,6 +1788,7 @@ function collectRegConfig(){
     flyer: REG_FLYER_DATA || ((document.getElementById("rb_flyer_url")||{}).value||""),
     description: (document.getElementById("rb_description")||{}).value||"",
     eligibility: (document.getElementById("rb_eligibility")||{}).value||"",
+    eligibilityImage: REG_ELIG_DATA || ((document.getElementById("rb_elig_url")||{}).value||""),
     contact: (document.getElementById("rb_contact")||{}).value||"",
     theme: (document.getElementById("rb_theme")||{}).value==="nightmode"?"nightmode":"daylight",
     hidePlayers: !!(document.getElementById("rb_hide_players")||{}).checked,
