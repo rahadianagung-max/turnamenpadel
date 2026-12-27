@@ -135,7 +135,7 @@ function cachedRoster(){ try{ var c=JSON.parse(localStorage.getItem(ROSTER_KEY))
 function loadRoster(){
   var c=cachedRoster(); if(c){ roster=c; return Promise.resolve(c); }
   var j=function(u){ return fetch(API+u,{headers:{'Content-Type':'application/json'}}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}); };
-  return Promise.all([j('/players'),j('/elo/latest')]).then(function(res){
+  return Promise.all([j('/players?fields=slim'),j('/elo/latest')]).then(function(res){
     var players=(res[0]&&res[0].players)||[], eloMap=(res[1]&&res[1].players)||{};
     var r=players.map(function(p){ var rec=eloMap[p.name]; return { name:(p.displayName||p.name), key:p.name, region:p.region||'', elo:(rec&&rec.elo!=null)?Math.round(rec.elo):null }; }).filter(function(x){return x.name;});
     r.sort(function(a,b){ return (b.elo||0)-(a.elo||0) || a.name.localeCompare(b.name); });
