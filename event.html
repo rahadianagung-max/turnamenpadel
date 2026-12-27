@@ -4,6 +4,10 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
 <title>Event · TurnamenPadel</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"/>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
+<meta name="theme-color" content="#0F172A"/>
+<script defer src="/_vercel/insights/script.js"></script>
 <meta name="description" content="Info turnamen padel: jadwal, peserta, bracket, dan hasil di TurnamenPadel."/>
 <link id="mCanon" rel="canonical" href="https://turnamenpadel.com/"/>
 <meta property="og:type" content="website"/>
@@ -166,7 +170,7 @@
     return new URLSearchParams(location.search).get("e")||"";}
   function api(p){return fetch(API+"/"+p).then(function(r){return r.json().then(function(d){if(!r.ok){var e=new Error((d&&d.error)||("HTTP "+r.status));e.status=r.status;throw e;}return d;});});}
   var host=document.getElementById("host");
-  function fail(m){host.innerHTML='<div class="state"><span class="ms">event_busy</span>'+esc(m)+'</div>';}
+  function fail(m){try{var mt=document.createElement("meta");mt.name="robots";mt.content="noindex,follow";document.head.appendChild(mt);}catch(e){}host.innerHTML='<div class="state"><span class="ms">event_busy</span>'+esc(m)+'</div>';}
   function doShare(nm,url,btn){var text=nm+" — registration is open, sign up your team now!";
     if(navigator.share){navigator.share({title:nm,text:text,url:url}).catch(function(){});return;}
     try{window.open("https://wa.me/?text="+encodeURIComponent(text+" "+url),"_blank","noopener");}catch(e){}
