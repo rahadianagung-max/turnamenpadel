@@ -80,7 +80,7 @@
   .big-btn span{font-size:12px;color:var(--slate-500)}
   .big-btn.wheel{background:linear-gradient(120deg,#FF5722,#FF7A45);color:#fff} .big-btn.wheel span{color:rgba(255,255,255,.85)}
   /* Flow step-nav (Manage Peserta → Appeal → Spin → Scorer) */
-  .stepnav{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px}
+  .stepnav{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:16px}
   .step{display:flex;flex-direction:column;gap:2px;align-items:flex-start;position:relative;
     padding:14px 14px 12px;border:var(--bd);border-radius:var(--r-lg);background:#fff;box-shadow:var(--sh-sm);
     color:var(--dark);text-decoration:none;cursor:pointer;text-align:left;font:inherit;min-height:88px}
@@ -94,6 +94,25 @@
   .step.active .step-sub{color:rgba(255,255,255,.9)}
   .step.active .step-n{background:rgba(255,255,255,.25);color:#fff;border-color:rgba(255,255,255,.55)}
   @media(max-width:640px){ .stepnav{grid-template-columns:repeat(2,1fr);gap:8px} .step{min-height:84px;padding:12px} }
+  /* Registration-form builder (ported from /engine) — self-contained, scoped to .rfb */
+  .rfb{--line:#E2E8F0}
+  .rfb .f{display:block;margin-bottom:12px}
+  .rfb .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:640px){ .rfb .grid{grid-template-columns:1fr} }
+  .rfb label{display:block;font-size:12.5px;font-weight:600;margin-bottom:4px;color:#334155}
+  .rfb input,.rfb textarea,.rfb select{width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #CBD5E1;border-radius:9px;font:inherit;font-size:13px;background:#fff}
+  .rfb textarea{resize:vertical}
+  .rfb input[type=checkbox],.rfb input[type=file]{width:auto}
+  .rfb .muted{color:#64748B}
+  .rfb .actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .rfb .btn-primary{background:var(--orange,#FF5722);color:#fff;border:0;padding:10px 16px;border-radius:9px;font-weight:700;cursor:pointer;font-size:13px}
+  .rfb .btn-ghost,.rfb .ghost{background:#fff;border:1px solid #CBD5E1;color:#334155;padding:8px 14px;border-radius:9px;font-weight:600;cursor:pointer;font-size:13px}
+  .rfb .btn-sm{padding:6px 11px;font-size:12px}
+  .rfb .chip{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;border:1px solid #CBD5E1;background:#fff}
+  .rfb .chip.on{background:#DCFCE7;color:#065F46;border-color:#065F46}
+  .rfb table{width:100%;border-collapse:collapse;font-size:12.5px}
+  .rfb table th{text-align:left;padding:8px 9px}
+  .rfb table td{padding:5px 6px;border-top:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -148,6 +167,19 @@
           <span class="step-n">4</span><span class="step-ic">🎯</span>
           <b>Scorer Desk</b><span class="step-sub">Input skor per lapangan</span>
         </button>
+        <button type="button" class="step" id="stepForm" onclick="showStep('form')">
+          <span class="step-n">5</span><span class="step-ic">📝</span>
+          <b>Setup Form</b><span class="step-sub">Edit halaman &amp; form pendaftaran</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- STEP 5 · Setup Form Pendaftaran (sama seperti /engine) -->
+    <div id="viewForm" class="hidden">
+      <div class="card">
+        <h3 style="font-size:16px;margin:0 0 4px">Setup form &amp; halaman pendaftaran</h3>
+        <p class="note" style="margin:0 0 12px">Ubah flyer, deskripsi, eligibility, kontak, kategori (biaya/prize/kuota/syarat), timeline, pembayaran, jersey, field peserta, rules &amp; waiver — lalu simpan draft atau publish. Sama seperti setup di <span class="mono">/engine</span>.</p>
+        <div id="rfbHost" class="rfb"><p class="muted" style="font-size:13px">Memuat…</p></div>
       </div>
     </div>
 
@@ -415,7 +447,7 @@ async function ensureCatMap(){
 // Flow step-nav 4 langkah dengan header konsisten: tiap langkah tampil sebagai
 // view di halaman ini (Spin/Scorer berisi panduan + tombol buka halamannya).
 function showStep(which){
-  const steps=["peserta","appeal","spin","scorer"];
+  const steps=["peserta","appeal","spin","scorer","form"];
   if(!steps.includes(which)) which="peserta";
   const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
   steps.forEach(s=>{
@@ -424,6 +456,7 @@ function showStep(which){
     if(b) b.classList.toggle("active", s===which);
   });
   if(which==="spin") loadFinalize();
+  if(which==="form") openRegForm();
   try{ window.scrollTo({top:0, behavior:"smooth"}); }catch(e){}
 }
 // Finalisasi kategori → entrants (langkah sebelum undian). Daftar kategori event ini
@@ -1371,6 +1404,256 @@ function catText(d){
   const cl=isId?"":catLabel(raw);
   const lv=levelLabel(level);
   return [cl,lv].filter(Boolean).join(" · ") || (isId?"":raw) || "Kategori";
+}
+/* =========================================================================
+   SETUP FORM PENDAFTARAN — ported from /engine registration-form builder.
+   Reuses this page's api()/esc()/levelLabel()/EVENT/TOKEN. The form id
+   ("evt:<eventId>") matches /engine, so both edit the same form. The reg/form
+   save/get routes are not role-gated, so an event_admin can use them.
+   ========================================================================= */
+function rfbToastMsg(msg,isErr){
+  try{
+    var t=document.getElementById("rfbToast");
+    if(!t){ t=document.createElement("div"); t.id="rfbToast"; t.style.cssText="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;max-width:90%;padding:11px 16px;border-radius:10px;font-size:13px;font-weight:600;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.25);transition:opacity .25s"; document.body.appendChild(t); }
+    t.style.background=isErr?"#DC2626":"#065F46"; t.textContent=String(msg||""); t.style.opacity="1";
+    clearTimeout(t._h); t._h=setTimeout(function(){ t.style.opacity="0"; },3400);
+  }catch(e){ if(isErr) try{ alert(msg); }catch(_){} }
+}
+function toast(msg,isErr){ rfbToastMsg(msg,isErr); }
+function driveImg(u){
+  u=String(u||"");
+  var m=u.match(/drive\.google\.com\/(?:uc\?(?:[^"']*?&)?id=|open\?id=|thumbnail\?(?:[^"']*?&)?id=|file\/d\/)([-\w]{20,})/);
+  return m ? ("https://drive.google.com/thumbnail?id="+m[1]+"&sz=w2000") : u;
+}
+function val(id){ var e=document.getElementById(id); return e?String(e.value||"").trim():""; }
+const REG_FIELDS=[["ig","Instagram"],["reclub","Link ReClub"],["nick","Nama panggilan"],["dob","Tanggal lahir"],["gender","Jenis kelamin"],["region","Kota/region"],["photo","Foto"],["ktp","Upload KTP / ID"],["jersey","Ukuran jersey"]];
+const REG_FIELDS_OFF_BY_DEFAULT=["jersey","reclub","ktp"];
+const DEFAULT_WAIVER=`By registering for and participating in the event, I acknowledge and agree that:
+
+1. Assumption of Risk: I understand that padel involves physical risks, including injuries, accidents, or other medical emergencies. I voluntarily accept these risks and confirm that I am physically fit to participate.
+
+2. Release of Liability: To the extent permitted by applicable law, I release the Tournament Organizer, sponsors, venue, and event partners from liability for injuries, accidents, or loss of personal belongings arising from my participation, except where liability cannot legally be excluded.
+
+3. Medical Emergency: I authorize the Organizer to arrange emergency medical assistance if necessary. Any related medical expenses shall be my responsibility, subject to applicable law and insurance coverage.
+
+4. Photo & Video Consent: I consent to the use of my photographs, videos, and likeness for tournament documentation, promotional, and marketing purposes without additional compensation, subject to applicable privacy laws.
+
+5. Tournament Rules: I agree to comply with all tournament rules and understand that violations may result in disqualification.
+
+6. Personal Data: I consent to the processing of my registration information for tournament administration and related purposes, in accordance with applicable data protection laws.
+
+By submitting my registration, I confirm that I have read, understood, and agreed to this waiver and disclaimer.`;
+
+var REG_FLYER_DATA="";
+function pickFlyer(input){
+  var f=input.files&&input.files[0]; if(!f) return;
+  var rd=new FileReader();
+  rd.onload=function(){ REG_FLYER_DATA=rd.result; var prev=document.getElementById("rb_flyer_prev");
+    if(prev) prev.innerHTML='<img src="'+REG_FLYER_DATA+'" alt="flyer" style="max-height:170px;max-width:100%;border:1px solid var(--line);border-radius:10px;display:block">'; };
+  rd.readAsDataURL(f);
+}
+var REG_JERSEY_DATA="";
+function pickJersey(input){
+  var f=input.files&&input.files[0]; if(!f) return;
+  var rd=new FileReader();
+  rd.onload=function(){ REG_JERSEY_DATA=rd.result; var prev=document.getElementById("rb_jersey_prev");
+    if(prev) prev.innerHTML='<img src="'+REG_JERSEY_DATA+'" alt="jersey chart" style="max-height:170px;max-width:100%;border:1px solid var(--line);border-radius:10px;display:block">'; };
+  rd.readAsDataURL(f);
+}
+var REG_ELIG_MAX=5;
+var REG_ELIG_IMAGES=[];
+function renderEligThumbs(){
+  var wrap=document.getElementById("rb_elig_prev");
+  if(wrap){
+    if(!REG_ELIG_IMAGES.length){ wrap.innerHTML='<span class="muted" style="font-size:12px">Belum ada gambar.</span>'; }
+    else {
+      wrap.innerHTML=REG_ELIG_IMAGES.map(function(u,i){
+        var src=/^data:/.test(u)?u:driveImg(u);
+        return '<div style="position:relative;display:inline-block;margin:0 8px 8px 0;vertical-align:top">'
+          +'<img src="'+esc(src)+'" alt="eligibility '+(i+1)+'" referrerpolicy="no-referrer" style="max-height:150px;max-width:220px;border:1px solid var(--line);border-radius:10px;display:block">'
+          +'<button type="button" onclick="removeEligImg('+i+')" title="Hapus" style="position:absolute;top:4px;right:4px;border:0;background:rgba(0,0,0,.65);color:#fff;width:22px;height:22px;border-radius:50%;cursor:pointer;font-weight:700;line-height:1;padding:0">×</button>'
+          +'</div>';
+      }).join("");
+    }
+  }
+  var note=document.getElementById("rb_elig_count"); if(note) note.textContent=REG_ELIG_IMAGES.length+" / "+REG_ELIG_MAX+" gambar";
+  var fl=document.getElementById("rb_elig_file"); if(fl) fl.disabled=REG_ELIG_IMAGES.length>=REG_ELIG_MAX;
+}
+function pickEligImg(input){
+  var files=input.files?Array.prototype.slice.call(input.files):[];
+  input.value="";
+  if(!files.length) return;
+  var slots=REG_ELIG_MAX-REG_ELIG_IMAGES.length;
+  if(slots<=0){ toast("Maksimal "+REG_ELIG_MAX+" gambar",true); return; }
+  if(files.length>slots) toast("Hanya "+slots+" gambar ditambahkan (maks "+REG_ELIG_MAX+")",true);
+  var take=files.slice(0,slots); var pending=take.length;
+  take.forEach(function(f){ var rd=new FileReader();
+    rd.onload=function(){ REG_ELIG_IMAGES.push(rd.result); if(--pending<=0) renderEligThumbs(); };
+    rd.onerror=function(){ if(--pending<=0) renderEligThumbs(); };
+    rd.readAsDataURL(f); });
+}
+function removeEligImg(i){ REG_ELIG_IMAGES.splice(i,1); renderEligThumbs(); }
+function clearEligImg(){ REG_ELIG_IMAGES=[]; var fl=document.getElementById("rb_elig_file"); if(fl) fl.value=""; renderEligThumbs(); }
+function eligImagesFromCfg(cfg){
+  if(Array.isArray(cfg.eligibilityImages)&&cfg.eligibilityImages.length) return cfg.eligibilityImages.filter(Boolean).slice(0,REG_ELIG_MAX);
+  if(cfg.eligibilityImage) return [cfg.eligibilityImage];
+  return [];
+}
+var RFB_CATS=[];
+function regFormId(){ return EVENT ? "evt:"+EVENT.eventId : ""; }
+function rfbShareSlug(){ return (EVENT&&EVENT.slug)?EVENT.slug:(slugify(EVENT&&EVENT.name)||"event"); }
+function regPublicLink(){ return location.origin + "/" + rfbShareSlug(); }
+function copyRegLink(){ var url=regPublicLink(); if(navigator.clipboard) navigator.clipboard.writeText(url).then(function(){toast("Link disalin.");},function(){toast(url);}); else toast(url); }
+function renderRegForm(cfg, status){
+  cfg=cfg||{}; REG_FLYER_DATA=""; REG_JERSEY_DATA=""; REG_ELIG_IMAGES=eligImagesFromCfg(cfg);
+  var tl=cfg.timeline||{}, pay=cfg.payment||{}, f=cfg.fields||{}, cats=cfg.categories||{};
+  var dflt=function(k,d){ return (f[k]===undefined? d : !!f[k]); };
+  var ts=RFB_CATS||[];
+  var catRows = ts.length ? ts.map(function(t){ var c=cats[t.tournamentId]||{};
+    return `<tr><td>${esc(t.category)}</td><td>${esc(levelLabel(t.level))}</td>
+      <td><input id="rb_fee_${esc(t.tournamentId)}" value="${esc(c.fee||"")}" placeholder="350000" style="max-width:110px"></td>
+      <td><input id="rb_prize_${esc(t.tournamentId)}" value="${esc(c.prize||"")}" placeholder="Rp5 jt" style="max-width:100px"></td>
+      <td><input id="rb_quota_${esc(t.tournamentId)}" value="${esc(c.quota||"")}" placeholder="32" style="max-width:70px"></td>
+      <td><input id="rb_req_${esc(t.tournamentId)}" value="${esc(c.req||"")}" placeholder="mis. ELO ≥ 1800"></td></tr>`;
+  }).join("") : `<tr><td colspan="6" class="muted" style="padding:10px">Belum ada kategori pada event ini — buat kategori dulu (mis. di /engine).</td></tr>`;
+  var statusChip = status==="open"?'<span class="chip on">● DIBUKA</span>':status==="closed"?'<span class="chip">● Ditutup</span>':'<span class="chip">draft</span>';
+  document.getElementById("rfbHost").innerHTML = `
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+      ${statusChip}
+      <span class="muted" style="font-size:12.5px">Link publik: <a href="${regPublicLink()}" target="_blank" rel="noopener">${esc(regPublicLink())}</a></span>
+      <button type="button" class="btn-ghost btn-sm" onclick="copyRegLink()">Salin link</button>
+    </div>
+    <div class="f"><label>Alamat lengkap venue</label><input id="rb_address" value="${esc(cfg.address||(EVENT&&EVENT.venue)||"")}" placeholder="Jl. …"></div>
+    <div class="grid">
+      <div class="f"><label>Link Google Maps</label><input id="rb_maps" value="${esc(cfg.maps||"")}" placeholder="https://maps…"></div>
+      <div class="f"><label>Region / kota</label><input id="rb_region" value="${esc(cfg.region||"")}" placeholder="Tangerang Selatan"></div>
+    </div>
+    <div style="font-weight:700;margin:16px 0 6px">Halaman publik event <span class="muted" style="font-weight:400">(flyer &amp; deskripsi tampil di turnamenpadel.com/${esc(rfbShareSlug())})</span></div>
+    <div class="grid">
+      <div class="f"><label>Flyer / poster (upload)</label>
+        <input id="rb_flyer_file" type="file" accept="image/*" onchange="pickFlyer(this)">
+        <div class="muted" style="font-size:12px;margin-top:3px">Maks 3,5 MB · JPG/PNG.</div>
+        <input id="rb_flyer_url" type="hidden" value="${esc(cfg.flyer||"")}">
+        <div id="rb_flyer_prev" style="margin-top:8px">${cfg.flyer?`<img src="${esc(driveImg(cfg.flyer))}" alt="flyer" referrerpolicy="no-referrer" style="max-height:170px;max-width:100%;border:1px solid var(--line);border-radius:10px;display:block">`:'<span class="muted" style="font-size:12px">Belum ada flyer.</span>'}</div>
+      </div>
+      <div class="f"><label>Deskripsi event</label>
+        <textarea id="rb_description" rows="6" placeholder="Ceritakan turnamenmu — format, hadiah, fasilitas, sponsor, dll.">${esc(cfg.description||"")}</textarea></div>
+    </div>
+    <div class="f" style="margin-top:6px"><label>Tema halaman publik</label>
+      <select id="rb_theme" style="max-width:280px">
+        <option value="daylight" ${cfg.theme!=="nightmode"?"selected":""}>Daylight — terang (default)</option>
+        <option value="nightmode" ${cfg.theme==="nightmode"?"selected":""}>Nightmode — latar gelap</option>
+      </select></div>
+    <div class="f" style="margin-top:6px"><label style="display:flex;align-items:center;gap:8px;font-weight:600">
+      <input type="checkbox" id="rb_hide_players" ${cfg.hidePlayers?"checked":""}> Sembunyikan daftar peserta publik</label></div>
+    <div class="f"><label>Players eligibility <span class="muted" style="font-weight:400">— tab "Players eligibility" di halaman event</span></label>
+      <textarea id="rb_eligibility" rows="5" placeholder="Siapa yang boleh ikut — syarat level/ELO, gender, usia, domisili, dsb.">${esc(cfg.eligibility||"")}</textarea></div>
+    <div class="f"><label>Players eligibility (gambar) <span class="muted" style="font-weight:400">— opsional: unggah hingga 5 gambar aturan</span></label>
+      <input id="rb_elig_file" type="file" accept="image/*" multiple onchange="pickEligImg(this)">
+      <div class="muted" style="font-size:12px;margin-top:3px">Maks 3,5 MB/gambar · JPG/PNG · hingga 5 gambar. <span id="rb_elig_count" style="font-weight:600"></span></div>
+      <div id="rb_elig_prev" style="margin-top:8px"><span class="muted" style="font-size:12px">Belum ada gambar.</span></div>
+      <button type="button" class="ghost" style="margin-top:8px;font-size:12px;padding:5px 10px" onclick="clearEligImg()">Hapus semua gambar</button></div>
+    <div class="f" style="margin-top:6px"><label style="display:flex;align-items:center;gap:8px;font-weight:600">
+      <input type="checkbox" id="rb_hide_elig" ${cfg.hideEligibility?"checked":""}> Sembunyikan halaman "A few quick questions" di form pendaftaran</label></div>
+    <div class="f" style="margin-top:6px"><label style="display:flex;align-items:center;gap:8px;font-weight:600">
+      <input type="checkbox" id="rb_hide_quota" ${cfg.hideQuota?"checked":""}> Sembunyikan bar kuota di form pendaftaran</label></div>
+    <div class="f"><label>Contact <span class="muted" style="font-weight:400">— satu baris satu item</span></label>
+      <textarea id="rb_contact" rows="4" placeholder="WhatsApp: +62 812-xxxx-xxxx&#10;Email: panitia@turnamenpadel.com&#10;Instagram: @namaevent">${esc(cfg.contact||"")}</textarea></div>
+    <div style="font-weight:700;margin:14px 0 6px">Kategori · biaya · prize · kuota · syarat</div>
+    <div style="overflow-x:auto;border:1px solid var(--line);border-radius:10px">
+      <table><tr style="background:#F1F5F9"><th>Kategori</th><th>Level</th><th>Biaya</th><th>Prize</th><th>Kuota</th><th>Syarat level</th></tr>
+        ${catRows}
+      </table>
+    </div>
+    <div class="f" style="margin-top:14px"><label>Game rules <span class="muted" style="font-weight:400">— tab "Game Rules" di halaman event</span></label><textarea id="rb_rules" rows="4">${esc(cfg.rules||"")}</textarea></div>
+    <div class="f"><label>Waiver / disclaimer</label><textarea id="rb_waiver" rows="3">${esc(cfg.waiver||DEFAULT_WAIVER)}</textarea></div>
+    <div style="font-weight:700;margin:14px 0 6px">Timeline pendaftaran</div>
+    <div class="grid">
+      <div class="f"><label>Buka daftar</label><input id="rb_openStart" value="${esc(tl.openStart||"")}" placeholder="20 Sep 2026"></div>
+      <div class="f"><label>Tutup daftar</label><input id="rb_openEnd" value="${esc(tl.openEnd||"")}" placeholder="1 Okt 2026"></div>
+      <div class="f"><label>Kurasi mulai</label><input id="rb_curStart" value="${esc(tl.curationStart||"")}" placeholder="2 Okt 2026"></div>
+      <div class="f"><label>Batas waktu appeal (teks)</label><input id="rb_appeal" value="${esc(tl.appealDeadline||"")}" placeholder="4 Okt 2026 · 23:59"></div>
+      <div class="f"><label>Batas appeal (tgl &amp; jam — auto-tutup)</label><input id="rb_appealISO" type="datetime-local" value="${esc(tl.appealDeadlineISO||"")}"></div>
+      <div class="f"><label>Technical Meeting + grup</label><input id="rb_tm" value="${esc(tl.tmDate||"")}" placeholder="8 Okt 2026"></div>
+      <div class="f"><label>Order of play rilis</label><input id="rb_oop" value="${esc(tl.oopDate||"")}" placeholder="10 Okt 2026"></div>
+    </div>
+    <div class="f" style="margin-top:8px"><label>Rekening / e-wallet pembayaran</label><input id="rb_account" value="${esc(pay.account||"")}" placeholder="BCA 123456 a.n. …"></div>
+    <div style="font-weight:700;margin:14px 0 6px">Field peserta yang diminta <span class="muted" style="font-weight:400">(nama, HP, email selalu wajib)</span></div>
+    <div style="display:flex;flex-wrap:wrap;gap:12px">
+      ${REG_FIELDS.map(function(p){ var k=p[0], lbl=p[1]; return `<label style="display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer;font-weight:500;margin:0"><input type="checkbox" id="rb_field_${k}" ${dflt(k, REG_FIELDS_OFF_BY_DEFAULT.indexOf(k)<0)?"checked":""}> ${esc(lbl)}${(k==="jersey"||k==="reclub"||k==="ktp")?' <span class="muted">(opsional)</span>':''}</label>`; }).join("")}
+    </div>
+    <div style="font-weight:700;margin:16px 0 6px">Ukuran jersey <span class="muted" style="font-weight:400">(tampil bila field "Ukuran jersey" aktif)</span></div>
+    <div class="grid">
+      <div class="f"><label>Size chart (gambar)</label>
+        <input id="rb_jersey_file" type="file" accept="image/*" onchange="pickJersey(this)">
+        <div class="muted" style="font-size:12px;margin-top:3px">Maks 3,5 MB · JPG/PNG.</div>
+        <input id="rb_jersey_url" type="hidden" value="${esc(cfg.jerseyImage||"")}">
+        <div id="rb_jersey_prev" style="margin-top:8px">${cfg.jerseyImage?`<img src="${esc(driveImg(cfg.jerseyImage))}" alt="jersey chart" referrerpolicy="no-referrer" style="max-height:170px;max-width:100%;border:1px solid var(--line);border-radius:10px;display:block">`:'<span class="muted" style="font-size:12px">Belum ada size chart.</span>'}</div>
+      </div>
+      <div class="f"><label>Pilihan ukuran <span class="muted" style="font-weight:400">— pisahkan dengan koma</span></label>
+        <input id="rb_jersey_sizes" value="${esc((Array.isArray(cfg.jerseySizes)&&cfg.jerseySizes.length?cfg.jerseySizes:["XS","S","M","L","XL","XXL"]).join(", "))}" placeholder="XS, S, M, L, XL, XXL, 3XL">
+        <div class="muted" style="font-size:11.5px;margin-top:4px">Kosongkan untuk pakai default (XS–XXL).</div></div>
+    </div>
+    <div class="actions" style="margin-top:16px">
+      <button type="button" class="btn-primary" onclick="saveRegForm('draft')">💾 Simpan draft</button>
+      <button type="button" class="btn-primary" onclick="saveRegForm('open')">🚀 Publish &amp; buka pendaftaran</button>
+      ${status==="open"?'<button type="button" class="btn-ghost" onclick="saveRegForm(\'closed\')">Tutup pendaftaran</button>':''}
+    </div>`;
+  renderEligThumbs();
+}
+function collectRegConfig(){
+  var ts=RFB_CATS||[]; var categories={};
+  ts.forEach(function(t){ categories[t.tournamentId]={ label:t.category, level:t.level,
+    fee: val("rb_fee_"+t.tournamentId), prize: val("rb_prize_"+t.tournamentId),
+    quota: val("rb_quota_"+t.tournamentId), req: val("rb_req_"+t.tournamentId) }; });
+  var fields={}; REG_FIELDS.forEach(function(p){ var el=document.getElementById("rb_field_"+p[0]); fields[p[0]]=el?el.checked:false; });
+  return {
+    eventId: EVENT.eventId,
+    address: val("rb_address"), maps: val("rb_maps"), region: val("rb_region"),
+    flyer: REG_FLYER_DATA || ((document.getElementById("rb_flyer_url")||{}).value||""),
+    description: (document.getElementById("rb_description")||{}).value||"",
+    eligibility: (document.getElementById("rb_eligibility")||{}).value||"",
+    eligibilityImages: REG_ELIG_IMAGES.slice(0, REG_ELIG_MAX),
+    eligibilityImage: REG_ELIG_IMAGES[0] || "",
+    contact: (document.getElementById("rb_contact")||{}).value||"",
+    theme: (document.getElementById("rb_theme")||{}).value==="nightmode"?"nightmode":"daylight",
+    hidePlayers: !!(document.getElementById("rb_hide_players")||{}).checked,
+    hideEligibility: !!(document.getElementById("rb_hide_elig")||{}).checked,
+    hideQuota: !!(document.getElementById("rb_hide_quota")||{}).checked,
+    categories,
+    rules: (document.getElementById("rb_rules")||{}).value||"",
+    waiver:(document.getElementById("rb_waiver")||{}).value||"",
+    timeline:{ openStart:val("rb_openStart"), openEnd:val("rb_openEnd"), curationStart:val("rb_curStart"),
+               appealDeadline:val("rb_appeal"), appealDeadlineISO:(document.getElementById("rb_appealISO")||{}).value||"", tmDate:val("rb_tm"), oopDate:val("rb_oop") },
+    payment:{ account: val("rb_account") },
+    jerseyImage: REG_JERSEY_DATA || ((document.getElementById("rb_jersey_url")||{}).value||""),
+    jerseySizes: ((document.getElementById("rb_jersey_sizes")||{}).value||"").split(",").map(function(s){return s.trim();}).filter(Boolean),
+    fields, refund:"manual",
+  };
+}
+async function openRegForm(){
+  var host=document.getElementById("rfbHost"); if(!host) return;
+  if(!EVENT){ host.innerHTML='<p class="muted" style="font-size:13px">Pilih event dulu.</p>'; return; }
+  host.innerHTML='<p class="muted" style="font-size:13px">Memuat form…</p>';
+  RFB_CATS=[];
+  try{ var d=await api("tournament/list?eventId="+encodeURIComponent(EVENT.eventId)+"&token="+encodeURIComponent(TOKEN));
+    RFB_CATS=(d&&d.tournaments||[]).map(function(c){return {tournamentId:c.tournamentId,category:c.category,level:c.level};}).filter(function(c){return c.tournamentId;});
+  }catch(e){}
+  var cfg={},status="draft";
+  try{ var r=await api("reg/form/"+encodeURIComponent(regFormId())); cfg=(r&&r.config)||{}; status=(r&&r.status)||"draft"; }
+  catch(e){ /* belum ada form → default kosong */ }
+  renderRegForm(cfg,status);
+}
+async function saveRegForm(status){
+  if(!EVENT) return toast("Pilih event dulu", true);
+  try{
+    await api("reg/form", { method:"POST", body:{
+      formId: regFormId(), name: EVENT.name||EVENT.eventId, status,
+      linkedTournament: EVENT.eventId, config: collectRegConfig(), token: TOKEN,
+    }});
+    toast(status==="open"?"Formulir dipublish — pendaftaran dibuka.":status==="closed"?"Pendaftaran ditutup.":"Draft tersimpan.");
+    openRegForm();
+  }catch(e){ toast(e.message||"Gagal menyimpan", true); }
 }
 // init
 (function(){ if(TOKEN) afterAuth(); })();
