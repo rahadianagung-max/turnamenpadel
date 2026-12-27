@@ -102,15 +102,37 @@ function s(v) { return v == null ? "" : String(v); }
 function makeRest(baseUrl, key) {
   const root = String(baseUrl).replace(/\/+$/, "") + "/rest/v1";
   const H = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // Retry transient failures. In production the serverless function occasionally
+  // can't resolve the Supabase host (getaddrinfo ENOTFOUND) or the connection
+  // drops — a single fetch then surfaced as a 500 to the user. A fetch that
+  // THROWS never reached Supabase, so it's safe to retry for any method; a 5xx
+  // response is only retried for idempotent GETs (a write may have applied).
   async function req(method, path, body, extraHeaders) {
-    const resp = await fetch(root + path, {
-      method,
-      headers: { ...H, ...(extraHeaders || {}) },
-      body: body == null ? undefined : JSON.stringify(body),
-    });
-    const text = await resp.text();
-    if (!resp.ok) throw new Error(`Supabase ${method} ${path} -> ${resp.status}: ${text.slice(0, 300)}`);
-    return text ? JSON.parse(text) : null;
+    const attempts = 3; // 1 try + 2 retries, backoff 150ms then 300ms
+    let lastErr;
+    for (let i = 0; i < attempts; i++) {
+      let resp;
+      try {
+        resp = await fetch(root + path, {
+          method,
+          headers: { ...H, ...(extraHeaders || {}) },
+          body: body == null ? undefined : JSON.stringify(body),
+        });
+      } catch (e) {
+        lastErr = e;
+        if (i < attempts - 1) { await sleep(150 * (i + 1)); continue; }
+        throw e;
+      }
+      if (!resp.ok && resp.status >= 500 && method === "GET" && i < attempts - 1) {
+        await sleep(150 * (i + 1));
+        continue;
+      }
+      const text = await resp.text();
+      if (!resp.ok) throw new Error(`Supabase ${method} ${path} -> ${resp.status}: ${text.slice(0, 300)}`);
+      return text ? JSON.parse(text) : null;
+    }
+    throw lastErr;
   }
   return {
     async selectAll(table, selectCols, venue) {
