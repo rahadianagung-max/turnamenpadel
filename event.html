@@ -298,7 +298,11 @@
     var tabTitle={about:'About the event',elig:'Who can play',rules:'Match rules',contact:'Contact the committee',dates:'Important dates'}[ST.tab];
     var tabBody;
     if(ST.tab==='about') tabBody=freetext(C.cfg.description,'No description yet for this event.');
-    else if(ST.tab==='elig') tabBody=linelist(C.cfg.eligibility,'No eligibility info yet.');
+    else if(ST.tab==='elig'){
+      var eImg=C.cfg.eligibilityImage?'<img src="'+esc(imgSrc(C.cfg.eligibilityImage))+'" alt="Eligibility" referrerpolicy="no-referrer" style="width:100%;max-width:640px;border:2px solid var(--line);border-radius:12px;display:block;margin:0 0 14px">':'';
+      var eTxt=(C.cfg.eligibility&&String(C.cfg.eligibility).trim())?linelist(C.cfg.eligibility,''):'';
+      tabBody=(eImg||eTxt)?(eImg+eTxt):linelist('','No eligibility info yet.');
+    }
     else if(ST.tab==='rules') tabBody=linelist(C.cfg.rules,'No match rules yet.');
     else if(ST.tab==='contact') tabBody=checklist(C.cfg.contact,'No contact info yet.');
     else tabBody=datesBody(C.tl);
