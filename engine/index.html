@@ -484,6 +484,7 @@
       <div class="f" id="fLevel"><label>Level (starting ELO for new players)</label>
         <select id="tLevel">
           <option value="open">Open</option>
+          <option value="beginner">Beginner · 600</option>
           <option value="upper_beginner">Upper Beginner · 900</option>
           <option value="lower_bronze" selected>Lower Bronze · 1200</option>
           <option value="bronze">Bronze · 1500</option>
@@ -495,6 +496,7 @@
       <div class="f" id="fOtherElo" style="display:none"><label>Starting ELO for new players</label>
         <select id="tOtherElo">
           <option value="open">Open</option>
+          <option value="600">Beginner · 600</option>
           <option value="900">Upper Beginner · 900</option>
           <option value="1200" selected>Lower Bronze · 1200</option>
           <option value="1500">Bronze · 1500</option>
@@ -1357,7 +1359,7 @@ async function deleteCategory(){
 }
 /* ---- IMPORT ---- */
 /* ---- EDIT LEVEL (perbaiki level yang salah tanpa mengulang grup/jadwal) ---- */
-const LEVEL_KEYS = ["open","upper_beginner","lower_bronze","bronze","upper_bronze","silver","gold","platinum"];
+const LEVEL_KEYS = ["open","beginner","upper_beginner","lower_bronze","bronze","upper_bronze","silver","gold","platinum"];
 function onElLevelChange(){
   document.getElementById("elCustomWrap").style.display =
     document.getElementById("elLevel").value === "__custom" ? "" : "none";
@@ -3154,6 +3156,7 @@ refreshAmpm();
     <div class="f"><label>Level baru</label>
       <select id="elLevel" onchange="onElLevelChange()">
         <option value="open">Open</option>
+        <option value="beginner">Beginner · 600</option>
         <option value="upper_beginner">Upper Beginner · 900</option>
         <option value="lower_bronze">Lower Bronze · 1200</option>
         <option value="bronze">Bronze · 1500</option>
