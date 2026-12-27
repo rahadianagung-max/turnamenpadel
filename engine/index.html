@@ -2894,9 +2894,23 @@ function roleLabel(r){
 }
 function applySession(s){
   if(!s) return;
-  document.getElementById("whoName").textContent = s.username;
-  document.getElementById("whoRole").textContent = roleLabel(s.role) + (s.venue ? " · " + s.venue : "");
-  document.getElementById("whoAvatar").textContent = (s.username[0] || "?").toUpperCase();
+  const name = s.username || "—";
+  document.getElementById("whoName").textContent = name;
+  // Scope line: superadmin has all access, so don't dump the event-id list.
+  // A venue admin shows the venue; if the scope is actually an event-id list,
+  // summarize it as a count instead of printing raw EV_ ids in the header.
+  const venue = s.venue ? String(s.venue).trim() : "";
+  let scope = "";
+  if(s.role !== "superadmin" && venue){
+    if(/\bEV_/.test(venue) || venue.indexOf(",") >= 0){
+      const n = venue.split(",").map(function(x){ return x.trim(); }).filter(Boolean).length;
+      scope = n > 0 ? " · " + n + " event" : "";
+    } else {
+      scope = " · " + venue;
+    }
+  }
+  document.getElementById("whoRole").textContent = roleLabel(s.role) + scope;
+  document.getElementById("whoAvatar").textContent = (name[0] || "?").toUpperCase();
   document.getElementById("manageAdminsBtn").style.display = (s.role === "superadmin" || engineIsSuper()) ? "" : "none";
   document.getElementById("manageUpcomingBtn").style.display = (s.role === "superadmin" || engineIsSuper()) ? "" : "none";
 }
