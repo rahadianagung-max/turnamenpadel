@@ -632,6 +632,15 @@ const CAT_CODE = {
 function catCode(s) {
   return CAT_CODE[normName(s)] || String(s || "").toUpperCase().trim();
 }
+// Gender pemain BARU dari kategori turnamen: Women's/WD -> F, Men's/MD -> M.
+// Mixed atau kategori lain (mis. Celebrity Open) -> "" (tidak ditebak).
+function catGenderOf(category) {
+  const u = String(category || "").toUpperCase();
+  if (!u || /MIX|XD|CAMPUR/.test(u)) return "";
+  if (/WOMEN|LADIES|PUTRI|WANITA|GIRL|^WD\b/.test(u)) return "F";
+  if (/\bMEN\b|PUTRA|PRIA|BOY|^MD\b/.test(u)) return "M";
+  return "";
+}
 // Optional skill level that may be written inside a Form_Responses Category cell,
 // so two same-gender categories at different levels (e.g. two Women's Doubles,
 // one Lower Bronze and one Beginner) can be separated on import. Longest phrases
@@ -2948,7 +2957,7 @@ async function tImport(id, opts) {
     const cleanName = titleCaseName(rawName); // standardise new player names on write
     created++;
     createdThisRun.add(nm);
-    newPlayerRows.push([cleanName, ig || "", ig ? "TRUE" : "FALSE", cleanName, "", "", "", "", now]);
+    newPlayerRows.push([cleanName, ig || "", ig ? "TRUE" : "FALSE", cleanName, catGenderOf(category), "", "", "", now]);
     newEloRows.push(["INITIAL", cleanName, startElo, 0, 0, 0, now]);
     eloByName.set(nm, startElo);
     playerByName.set(nm, { name: cleanName, displayName: cleanName });
