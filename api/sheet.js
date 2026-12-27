@@ -1346,7 +1346,13 @@ async function getPlayers(params) {
   const sheets = getSheets();
   const res = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: `${TABS.players}!A2:K` });
   const rows = res.data.values || [];
-  let players = rows.map((r) => ({
+  // Opt-in slim projection (?fields=slim): only the fields a roster/pool needs.
+  // Default response is unchanged (all fields) so existing clients keep working.
+  const slim = params.fields === "slim";
+  let players = rows.map((r) => (slim ? {
+    name: r[0] || "", displayName: r[3] || r[0] || "",
+    gender: (r[4] || "M").toUpperCase(), region: r[5] || "",
+  } : {
     name: r[0] || "", ig: r[1] || "", verified: r[2] === "TRUE",
     displayName: r[3] || r[0] || "", gender: (r[4] || "M").toUpperCase(),
     region: r[5] || "", photoUrl: r[6] || "", clubs: r[7] || "", createdAt: r[8] || "",
@@ -1356,9 +1362,15 @@ async function getPlayers(params) {
   if (params.region) players = players.filter((p) => p.region.toLowerCase().includes(params.region.toLowerCase()));
   if (params.search) {
     const q = params.search.toLowerCase();
-    players = players.filter((p) => p.name.toLowerCase().includes(q) || p.displayName.toLowerCase().includes(q) || p.ig.toLowerCase().includes(q));
+    players = players.filter((p) => p.name.toLowerCase().includes(q) || p.displayName.toLowerCase().includes(q) || (p.ig || "").toLowerCase().includes(q));
   }
-  return respond(200, { players });
+  const lim = parseInt(params.limit, 10);
+  if (Number.isFinite(lim) && lim > 0) players = players.slice(0, lim);
+  // Players change rarely; cache at the CDN so concurrent viewers share one
+  // response instead of each hitting Sheets. fresh=1/nocache=1 bypasses it.
+  const fresh = params.fresh === "1" || params.fresh === "true" || params.nocache === "1";
+  const cc = fresh ? "no-store" : "public, s-maxage=300, stale-while-revalidate=900";
+  return respond(200, { players }, { "Cache-Control": cc });
 }
 
 async function getPlayerDetail(name) {
