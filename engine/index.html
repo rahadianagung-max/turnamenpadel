@@ -1460,25 +1460,53 @@ function pickJersey(input){
     if(prev) prev.innerHTML='<img src="'+REG_JERSEY_DATA+'" alt="jersey chart" style="max-height:170px;max-width:100%;border:1px solid var(--line);border-radius:10px;display:block">'; };
   rd.readAsDataURL(f);
 }
-// Players-eligibility rules as an uploaded image (optional alternative to the text).
-var REG_ELIG_DATA="";
-function pickEligImg(input){
-  var f=input.files&&input.files[0]; if(!f) return;
-  var rd=new FileReader();
-  rd.onload=function(){ REG_ELIG_DATA=rd.result;
-    var prev=document.getElementById("rb_elig_prev");
-    if(prev) prev.innerHTML='<img src="'+REG_ELIG_DATA+'" alt="eligibility" style="max-height:220px;max-width:100%;border:1px solid var(--line);border-radius:10px;display:block">'; };
-  rd.readAsDataURL(f);
+// Players-eligibility rules as up to 5 uploaded images (optional alternative to text).
+var REG_ELIG_MAX=5;
+var REG_ELIG_IMAGES=[]; // mix of hosted URLs (existing) and base64 data URLs (freshly picked)
+function renderEligThumbs(){
+  var wrap=document.getElementById("rb_elig_prev");
+  if(wrap){
+    if(!REG_ELIG_IMAGES.length){ wrap.innerHTML='<span class="muted" style="font-size:12px">Belum ada gambar.</span>'; }
+    else {
+      wrap.innerHTML=REG_ELIG_IMAGES.map(function(u,i){
+        var src=/^data:/.test(u)?u:driveImg(u);
+        return '<div style="position:relative;display:inline-block;margin:0 8px 8px 0;vertical-align:top">'
+          +'<img src="'+esc(src)+'" alt="eligibility '+(i+1)+'" referrerpolicy="no-referrer" style="max-height:150px;max-width:220px;border:1px solid var(--line);border-radius:10px;display:block">'
+          +'<button type="button" onclick="removeEligImg('+i+')" title="Hapus" style="position:absolute;top:4px;right:4px;border:0;background:rgba(0,0,0,.65);color:#fff;width:22px;height:22px;border-radius:50%;cursor:pointer;font-weight:700;line-height:1;padding:0">×</button>'
+          +'</div>';
+      }).join("");
+    }
+  }
+  var note=document.getElementById("rb_elig_count");
+  if(note) note.textContent=REG_ELIG_IMAGES.length+" / "+REG_ELIG_MAX+" gambar";
+  var fl=document.getElementById("rb_elig_file");
+  if(fl) fl.disabled=REG_ELIG_IMAGES.length>=REG_ELIG_MAX;
 }
-function clearEligImg(){
-  REG_ELIG_DATA="";
-  var u=document.getElementById("rb_elig_url"); if(u) u.value="";
-  var fl=document.getElementById("rb_elig_file"); if(fl) fl.value="";
-  var prev=document.getElementById("rb_elig_prev");
-  if(prev) prev.innerHTML='<span class="muted" style="font-size:12px">Belum ada gambar.</span>';
+function pickEligImg(input){
+  var files=input.files?Array.prototype.slice.call(input.files):[];
+  input.value="";
+  if(!files.length) return;
+  var slots=REG_ELIG_MAX-REG_ELIG_IMAGES.length;
+  if(slots<=0){ if(typeof toast==="function") toast("Maksimal "+REG_ELIG_MAX+" gambar",true); return; }
+  if(files.length>slots && typeof toast==="function") toast("Hanya "+slots+" gambar ditambahkan (maks "+REG_ELIG_MAX+")",true);
+  var take=files.slice(0,slots);
+  var pending=take.length;
+  take.forEach(function(f){
+    var rd=new FileReader();
+    rd.onload=function(){ REG_ELIG_IMAGES.push(rd.result); if(--pending<=0) renderEligThumbs(); };
+    rd.onerror=function(){ if(--pending<=0) renderEligThumbs(); };
+    rd.readAsDataURL(f);
+  });
+}
+function removeEligImg(i){ REG_ELIG_IMAGES.splice(i,1); renderEligThumbs(); }
+function clearEligImg(){ REG_ELIG_IMAGES=[]; var fl=document.getElementById("rb_elig_file"); if(fl) fl.value=""; renderEligThumbs(); }
+function eligImagesFromCfg(cfg){
+  if(Array.isArray(cfg.eligibilityImages)&&cfg.eligibilityImages.length) return cfg.eligibilityImages.filter(Boolean).slice(0,REG_ELIG_MAX);
+  if(cfg.eligibilityImage) return [cfg.eligibilityImage];
+  return [];
 }
 function renderRegBuilder(cfg, status){
-  cfg=cfg||{}; REG_FLYER_DATA=""; REG_JERSEY_DATA=""; REG_ELIG_DATA=""; const tl=cfg.timeline||{}, pay=cfg.payment||{}, f=cfg.fields||{}, cats=cfg.categories||{};
+  cfg=cfg||{}; REG_FLYER_DATA=""; REG_JERSEY_DATA=""; REG_ELIG_IMAGES=eligImagesFromCfg(cfg); const tl=cfg.timeline||{}, pay=cfg.payment||{}, f=cfg.fields||{}, cats=cfg.categories||{};
   const dflt=(k,d)=> (f[k]===undefined? d : !!f[k]);
   const ts=state.tournaments||[];
   const catRows = ts.length ? ts.map(t=>{
@@ -1525,12 +1553,11 @@ function renderRegBuilder(cfg, status){
     </label></div>
     <div class="f"><label>Players eligibility <span class="muted" style="font-weight:400">— tab "Players eligibility" di halaman event</span></label>
       <textarea id="rb_eligibility" rows="5" placeholder="Siapa yang boleh ikut — syarat level/ELO, gender, usia, domisili, dsb.">${esc(cfg.eligibility||"")}</textarea></div>
-    <div class="f"><label>Players eligibility (gambar) <span class="muted" style="font-weight:400">— opsional: unggah gambar aturan sebagai ganti/pelengkap teks di atas</span></label>
-      <input id="rb_elig_file" type="file" accept="image/*" onchange="pickEligImg(this)">
-      <div class="muted" style="font-size:12px;margin-top:3px">Maks 3,5 MB · JPG/PNG. Bila ada, gambar tampil di tab "Players eligibility"; teks tetap tampil di bawahnya.</div>
-      <input id="rb_elig_url" type="hidden" value="${esc(cfg.eligibilityImage||"")}">
-      <div id="rb_elig_prev" style="margin-top:8px">${cfg.eligibilityImage?`<img src="${esc(driveImg(cfg.eligibilityImage))}" alt="eligibility" referrerpolicy="no-referrer" style="max-height:220px;max-width:100%;border:1px solid var(--line);border-radius:10px;display:block">`:'<span class="muted" style="font-size:12px">Belum ada gambar.</span>'}</div>
-      <button type="button" class="ghost" style="margin-top:8px;font-size:12px;padding:5px 10px" onclick="clearEligImg()">Hapus gambar</button></div>
+    <div class="f"><label>Players eligibility (gambar) <span class="muted" style="font-weight:400">— opsional: unggah hingga 5 gambar aturan sebagai ganti/pelengkap teks di atas</span></label>
+      <input id="rb_elig_file" type="file" accept="image/*" multiple onchange="pickEligImg(this)">
+      <div class="muted" style="font-size:12px;margin-top:3px">Maks 3,5 MB/gambar · JPG/PNG · hingga 5 gambar. Bila ada, gambar tampil di tab "Players eligibility"; teks tetap tampil di bawahnya. <span id="rb_elig_count" style="font-weight:600"></span></div>
+      <div id="rb_elig_prev" style="margin-top:8px"><span class="muted" style="font-size:12px">Belum ada gambar.</span></div>
+      <button type="button" class="ghost" style="margin-top:8px;font-size:12px;padding:5px 10px" onclick="clearEligImg()">Hapus semua gambar</button></div>
     <div class="f" style="margin-top:6px"><label style="display:flex;align-items:center;gap:8px;font-weight:600">
       <input type="checkbox" id="rb_hide_elig" style="width:auto" ${cfg.hideEligibility?"checked":""}>
       Sembunyikan halaman "A few quick questions" di form pendaftaran <span class="muted" style="font-weight:400">— halaman Persiapan pendaftaran &amp; pilih kategori tetap ada; setelah pilih kategori peserta langsung ke input pemain</span>
@@ -1598,6 +1625,7 @@ function renderRegBuilder(cfg, status){
       </div>
       <div id="regCuration" style="margin-top:12px"></div>
     </div>`;
+  renderEligThumbs();
 }
 function regAdminKey(){ try{ return localStorage.getItem("tp_reg_admin_key")||""; }catch(e){ return ""; } }
 function setRegAdminKey(v){ try{ localStorage.setItem("tp_reg_admin_key", v||""); }catch(e){} }
@@ -1788,7 +1816,8 @@ function collectRegConfig(){
     flyer: REG_FLYER_DATA || ((document.getElementById("rb_flyer_url")||{}).value||""),
     description: (document.getElementById("rb_description")||{}).value||"",
     eligibility: (document.getElementById("rb_eligibility")||{}).value||"",
-    eligibilityImage: REG_ELIG_DATA || ((document.getElementById("rb_elig_url")||{}).value||""),
+    eligibilityImages: REG_ELIG_IMAGES.slice(0, REG_ELIG_MAX),
+    eligibilityImage: REG_ELIG_IMAGES[0] || "",
     contact: (document.getElementById("rb_contact")||{}).value||"",
     theme: (document.getElementById("rb_theme")||{}).value==="nightmode"?"nightmode":"daylight",
     hidePlayers: !!(document.getElementById("rb_hide_players")||{}).checked,

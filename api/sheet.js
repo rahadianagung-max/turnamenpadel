@@ -7157,11 +7157,25 @@ async function regSaveForm(body) {
     const url = await regUploadFlyer(cfg.jerseyImage, `jersey_${slug}_${Date.now()}`);
     cfg = Object.assign({}, cfg, { jerseyImage: url || existingJersey });
   }
-  // Players-eligibility rules may be provided as an uploaded image instead of (or
-  // alongside) the text; upload a freshly-picked one and keep the hosted URL.
-  if (cfg.eligibilityImage && /^data:image\//.test(String(cfg.eligibilityImage))) {
-    const url = await regUploadFlyer(cfg.eligibilityImage, `elig_${slug}_${Date.now()}`);
-    cfg = Object.assign({}, cfg, { eligibilityImage: url || existingEligImg });
+  // Players-eligibility rules may be provided as up to 5 uploaded images instead of
+  // (or alongside) the text. A freshly-picked image arrives as a base64 data URL;
+  // upload it and keep the hosted URL. Existing hosted URLs pass through unchanged,
+  // so a transient upload failure drops only the new image, never a stored one.
+  {
+    let eligList = Array.isArray(cfg.eligibilityImages)
+      ? cfg.eligibilityImages
+      : (cfg.eligibilityImage ? [cfg.eligibilityImage] : []);
+    eligList = eligList.filter(Boolean).slice(0, 5);
+    const resolvedElig = [];
+    for (const img of eligList) {
+      if (/^data:image\//.test(String(img))) {
+        const url = await regUploadFlyer(img, `elig_${slug}_${Date.now()}_${resolvedElig.length}`);
+        if (url) resolvedElig.push(url);
+      } else {
+        resolvedElig.push(String(img));
+      }
+    }
+    cfg = Object.assign({}, cfg, { eligibilityImages: resolvedElig, eligibilityImage: resolvedElig[0] || "" });
   }
   const cfgStr = JSON.stringify(cfg);
   if (existingRow) {
@@ -7291,7 +7305,9 @@ async function regPublic(eventId) {
       appealByCat: config.appealByCat || {},
       payment: config.payment || {}, fields: config.fields || {},
       flyer: config.flyer || "", description: config.description || "",
-      eligibility: config.eligibility || "", eligibilityImage: config.eligibilityImage || "", contact: config.contact || "",
+      eligibility: config.eligibility || "", eligibilityImage: config.eligibilityImage || "",
+      eligibilityImages: Array.isArray(config.eligibilityImages) ? config.eligibilityImages : (config.eligibilityImage ? [config.eligibilityImage] : []),
+      contact: config.contact || "",
       jerseyImage: config.jerseyImage || "",
       jerseySizes: Array.isArray(config.jerseySizes) ? config.jerseySizes : [],
       hidePlayers: !!config.hidePlayers,
