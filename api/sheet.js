@@ -727,6 +727,10 @@ const netlifyHandler = async (event) => {
     const params = event.queryStringParameters || {};
 
     // --- ROUTES ---
+    // Social-crawler Open Graph for an event's public URL. vercel.json routes only
+    // known social-preview user-agents to /api/sheet.js?ogx=<slug>; humans and
+    // search engines keep the static event.html untouched.
+    if (params.ogx && method === "GET") return await ogEventShare(params.ogx, params);
     if (path === "settings" && method === "GET") return await getSettings();
     if (path === "settings" && method === "POST") return await setSetting(body);
     if (path === "upcoming" && method === "GET") return await getUpcoming();
@@ -1320,7 +1324,7 @@ async function getSitemap() {
   const base = "https://turnamenpadel.com";
   const xmlEsc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c]));
   const slug = (s) => String(s || "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
-  const staticPaths = ["/", "/simulasi", "/mexicano"];
+  const staticPaths = ["/", "/simulasi", "/mexicano", "/draw", "/rules"];
   const eventPaths = [];
   try {
     const sheets = getSheets();
