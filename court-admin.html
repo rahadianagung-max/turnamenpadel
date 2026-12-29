@@ -216,6 +216,104 @@
   #toast{position:fixed; bottom:22px; left:50%; transform:translateX(-50%) translateY(20px); z-index:50; background:#FFFFFF; border:1px solid var(--line); border-left:3px solid var(--accent); color:var(--text); padding:12px 18px; border-radius:10px; font-size:13.5px; box-shadow:0 10px 30px rgba(0,0,0,.4); opacity:0; transition:opacity .2s, transform .2s; max-width:90vw;}
   #toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
   #toast.err{border-left-color:var(--danger);}
+  /* ===== LIVE command-center additions ===== */
+  .liveind{font-family:'Space Grotesk',monospace; font-size:11px; font-weight:700; letter-spacing:.08em; padding:5px 9px; border-radius:999px; border:1px solid var(--line);}
+  .liveind.on{color:#065F46; background:#DCFCE7; border-color:#86EFAC;}
+  .liveind.off{color:var(--warn); background:#FEF3C7; border-color:#FCD34D;}
+  .statusstrip{background:linear-gradient(180deg,var(--panel),var(--panel2)); border:1px solid var(--line); border-radius:var(--r); padding:12px 16px; margin-bottom:14px;}
+  .ss-row{display:flex; align-items:center; gap:18px; flex-wrap:wrap;}
+  .ss-prog{flex:1 1 320px; min-width:240px;}
+  .ss-lab{font-size:12.5px; color:var(--muted); margin-bottom:6px;} .ss-lab b{color:var(--text);}
+  .progwrap{height:10px; background:var(--panel2); border:1px solid var(--line); border-radius:999px; overflow:hidden;}
+  .progbar{height:100%; background:linear-gradient(90deg,var(--accent),var(--accent2)); transition:width .4s;}
+  .ss-side{display:flex; align-items:center; gap:12px; flex-wrap:wrap; font-size:12.5px;}
+  .ss-next{color:var(--text);} .ss-next.ok{color:var(--ok); font-weight:700;}
+  .livechip{font-family:'Space Grotesk',monospace; font-size:10.5px; font-weight:700; padding:4px 9px; border-radius:999px;}
+  .livechip.on{color:#065F46; background:#DCFCE7;} .livechip.off{color:var(--warn); background:#FEF3C7;}
+  .ss-sync{font-size:11.5px;}
+  .board-h{display:flex; align-items:center; gap:10px; margin:2px 0 8px; font-size:13px;} .board-h b{font-size:14px;}
+  .warnpill{font-family:'Space Grotesk',monospace; font-size:10.5px; font-weight:700; color:var(--warn); background:#FEF3C7; padding:3px 9px; border-radius:999px;}
+  .courtboard{display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px; margin-bottom:18px;}
+  .cb-card{border:1px solid var(--line); border-left:4px solid var(--line); border-radius:12px; padding:11px 13px; background:var(--panel);}
+  .cb-top{display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;}
+  .cb-ct{font-family:'Space Grotesk',monospace; font-weight:700; font-size:12.5px; letter-spacing:.04em;}
+  .cb-cnt{font-family:'Space Grotesk',monospace; font-size:11px; color:var(--muted);}
+  .cb-match{display:flex; flex-direction:column; gap:1px; font-size:13.5px; font-weight:600; line-height:1.25;}
+  .cb-match i{font-style:normal; color:var(--faint); font-size:10px; font-weight:700; margin:1px 0;}
+  .cb-meta{display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:5px 0 6px;}
+  .cb-cat{font-size:10px; font-weight:700; color:#fff; background:var(--accent2); padding:2px 7px; border-radius:999px;}
+  .cb-lbl{font-size:10.5px; color:var(--muted); font-family:'Space Grotesk',monospace;}
+  .cb-state{font-size:12px; font-weight:700;} .cb-sub{font-weight:500; color:var(--muted);}
+  .cb-live{border-left-color:var(--accent); background:linear-gradient(180deg,#FFF7F4,var(--panel));} .cb-live .cb-state{color:var(--accent);}
+  .cb-over{border-left-color:var(--danger); background:linear-gradient(180deg,#FEF2F2,var(--panel));} .cb-over .cb-state{color:var(--danger);}
+  .cb-up{border-left-color:var(--faint);} .cb-up .cb-state{color:var(--muted);}
+  .cb-free{border-left-color:var(--ok); background:linear-gradient(180deg,#F0FDF4,var(--panel));} .cb-free .cb-state{color:var(--ok);}
+  .cb-free .cb-ct{color:var(--muted);}
+  .legend{display:flex; gap:14px; flex-wrap:wrap; font-size:11.5px; color:var(--muted); margin:2px 2px 14px; align-items:center;}
+  .legend span{display:inline-flex; align-items:center; gap:5px;}
+  .legend i{width:10px; height:10px; border-radius:3px; display:inline-block;}
+  .sec-h{font-family:'Space Grotesk',monospace; font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--faint); margin:0 2px 8px;}
+  .liveind.upd{color:#92400E; background:#FEF3C7; border-color:#FCD34D; animation:ubpulse 1.6s ease-in-out infinite;}
+  .livechip.upd{color:#92400E; background:#FEF3C7;}
+  .updbanner{display:flex; align-items:center; gap:12px; flex-wrap:wrap; background:#FFF7ED; border:1px solid #FDBA74; border-left:4px solid var(--accent); border-radius:var(--r); padding:12px 16px; margin-bottom:14px;}
+  .updbanner .ub-dot{width:10px; height:10px; border-radius:999px; background:var(--accent); flex:0 0 auto; animation:ubpulse 1.4s ease-in-out infinite;}
+  .updbanner .ub-msg{font-size:13.5px; color:#7C2D12; flex:1 1 240px;}
+  .updbanner .ub-when{font-size:11.5px; color:var(--warn); font-family:'Space Grotesk',monospace;}
+  .updbanner .ub-x{background:transparent; border:none; color:var(--warn); font-size:15px; cursor:pointer; padding:4px 6px; line-height:1;}
+  @keyframes ubpulse{0%,100%{opacity:1;} 50%{opacity:.45;}}
+  /* ===== Link hub (rapi) ===== */
+  .linkhub{padding:0; overflow:hidden; margin-bottom:16px;}
+  .lh-head{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:13px 18px; border-bottom:1px solid var(--line); background:linear-gradient(180deg,var(--panel),var(--panel2)); flex-wrap:wrap;}
+  .lh-head h4{margin:0; display:flex; align-items:center; gap:9px; font-family:'Space Grotesk',sans-serif; font-size:15px;}
+  .lh-eventpill{font-size:11.5px; color:var(--muted); font-weight:500;}
+  .lh-body{display:grid; grid-template-columns:1.1fr 1fr 1fr; gap:0;}
+  .lh-col{padding:14px 18px; border-right:1px solid var(--line);}
+  .lh-col:last-child{border-right:none;}
+  .lh-ctitle{display:flex; align-items:center; gap:8px; font-family:'Space Grotesk',monospace; font-size:11px; letter-spacing:.07em; text-transform:uppercase; color:var(--faint); margin-bottom:4px;}
+  .lh-ic{width:22px; height:22px; border-radius:7px; display:grid; place-items:center; font-size:12px; color:#fff;}
+  .ic-scorer{background:var(--accent);} .ic-tv{background:#0EA5E9;} .ic-player{background:#8B5CF6;}
+  .lh-sub{font-size:11.5px; color:var(--muted); margin-bottom:11px;}
+  .courtrow{display:flex; flex-wrap:wrap; gap:8px;}
+  .courtchip{display:flex; align-items:center; gap:7px; background:#F8FAFC; border:1px solid var(--line); border-radius:999px; padding:5px 6px 5px 12px;}
+  .courtchip .cn{font-family:'JetBrains Mono',monospace; font-weight:700; font-size:12.5px;}
+  .courtchip .cp{background:var(--panel); border:1px solid var(--line); border-radius:999px; width:26px; height:26px; display:grid; place-items:center; cursor:pointer; color:var(--muted); font-size:12px;}
+  .courtchip .cp:hover{border-color:var(--accent); color:var(--accent);}
+  .linkrow{display:flex; align-items:center; gap:8px; background:#F8FAFC; border:1px solid var(--line); border-radius:var(--r-sm); padding:8px 10px; margin-bottom:8px;}
+  .linkrow .lr-main{flex:1; min-width:0;}
+  .linkrow .lr-name{font-weight:700; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .linkrow .lr-url{font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .lr-act{display:flex; gap:6px; flex:0 0 auto;}
+  .iconbtn{border:1px solid var(--line); background:var(--panel); border-radius:8px; min-width:30px; height:30px; padding:0 7px; display:inline-grid; place-items:center; cursor:pointer; color:var(--muted); font-size:13px; text-decoration:none;}
+  .iconbtn:hover{border-color:var(--accent); color:var(--accent);}
+  @media(max-width:860px){ .lh-body{grid-template-columns:1fr;} .lh-col{border-right:none; border-bottom:1px solid var(--line);} }
+  /* ===== TV Setting ===== */
+  .tabbtn .nw{font-size:9px; background:var(--accent); color:#fff; border-radius:999px; padding:1px 6px; margin-left:6px; vertical-align:middle; letter-spacing:.06em;}
+  .tvgrid{display:grid; grid-template-columns:1fr 1fr; gap:16px;}
+  @media(max-width:860px){ .tvgrid{grid-template-columns:1fr;} }
+  .setsec{background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:15px 17px;}
+  .setsec h5{margin:0 0 3px; font-size:14px; font-family:'Space Grotesk',sans-serif; display:flex; align-items:center; gap:8px;}
+  .setsec .hint{font-size:11.5px; color:var(--muted); margin-bottom:12px;}
+  .frow{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:9px 0; border-top:1px solid var(--line);}
+  .frow:first-of-type{border-top:none;}
+  .frow .fl{font-size:13px;} .frow .fl small{display:block; color:var(--faint); font-size:11px;}
+  .sw{width:42px; height:24px; border-radius:999px; background:var(--accent); position:relative; cursor:pointer; flex:0 0 auto; border:none;}
+  .sw.off{background:#CBD5E1;} .sw b{position:absolute; top:3px; left:21px; width:18px; height:18px; border-radius:999px; background:#fff; transition:.15s;} .sw.off b{left:3px;}
+  .scrcard{border:1px solid var(--line); border-radius:var(--r-sm); padding:10px 12px; margin-bottom:9px; background:#F8FAFC;}
+  .scrcard .sc-top{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:7px; flex-wrap:wrap;}
+  .scrcard .sc-name{font-weight:700; font-size:13.5px;}
+  .scrcard .sc-link{font-family:'JetBrains Mono',monospace; font-size:11px; color:#0EA5E9; display:flex; align-items:center; gap:8px; word-break:break-all;}
+  .setbar{display:flex; gap:10px; margin-top:16px; align-items:center; flex-wrap:wrap;}
+  /* ===== Bracket edit ===== */
+  .bredit-tog{display:flex; align-items:center; gap:9px; font-weight:700; font-size:13px;}
+  .editbadge{font-family:'Space Grotesk',monospace; font-size:10px; letter-spacing:.07em; background:#FEF3C7; color:#92400E; padding:3px 8px; border-radius:999px;}
+  .prow.bredit{border-style:dashed; border-color:#FDBA74; background:#FFFBF7;}
+  .prow .bre-line{display:flex; align-items:center; gap:7px; padding:3px 0;}
+  .prow .bre-line .nm{flex:1; font-size:12.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .prow .bre-sin{width:44px; text-align:center; padding:6px; font-family:'JetBrains Mono',monospace; font-weight:700;}
+  .prow .bre-meta{display:flex; gap:6px; align-items:center; margin:6px 0 2px;}
+  .prow .bre-meta select,.prow .bre-meta input{padding:5px 7px; font-size:12px;}
+  .prow .bre-save{display:flex; justify-content:flex-end; gap:6px; margin-top:6px;}
+  .btn-ok{background:var(--ok); color:#fff; border:none;}
 </style>
 </head>
 <body>
@@ -224,6 +322,8 @@
     <div class="brand"><span class="logo">Turnamen<span class="dot">Padel</span></span><span class="tag">Scorer Desk</span></div>
     <div class="hactions">
       <span class="who">Admin: <b id="who">—</b></span>
+      <span class="liveind on" id="liveInd" title="Memantau update dari lapangan tiap 20 detik">● LIVE</span>
+      <a href="#" id="livePause" onclick="toggleLive();return false;" title="Jeda/lanjutkan pemantauan update">⏸ Jeda pantau</a>
       <a href="#" id="normNamesBtn" onclick="normalizeNames();return false;" style="display:none" title="Rapikan kapitalisasi semua nama pemain (Title Case)">Rapikan nama</a>
       <a href="/engine">Engine</a>
       <a href="#" onclick="logout();return false;">Log out</a>
@@ -245,19 +345,27 @@
 
   <div class="subtitle" id="subtitle" style="display:none;"></div>
 
-  <div class="links" id="linksPanel" style="display:none;">
-    <h4>Links</h4>
-    <div class="linkblock">
-      <div class="linklabel">Scorer — per court (share with each court's marshal, no login)</div>
-      <div class="linkgrid" id="scorerGrid"></div>
-    </div>
-    <div class="linkblock">
-      <div class="linklabel">LED / TV — big screen <span style="font-weight:400;opacity:.7">(satu link per kategori — buka di layar berbeda, tanpa rotasi)</span></div>
-      <div class="linkgrid" id="ledGrid"></div>
-    </div>
-    <div class="linkblock">
-      <div class="linklabel">Player — participant board (schedule, standings, bracket)</div>
-      <div class="linkgrid" id="playerGrid"></div>
+  <div class="updbanner" id="updBanner" style="display:none;"></div>
+
+  <div class="card linkhub" id="linksPanel" style="display:none;">
+    <div class="lh-head"><h4>🔗 Link berbagi <span class="lh-eventpill" id="lhEvent"></span></h4>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="copyAllLinks()">Salin semua</button></div>
+    <div class="lh-body">
+      <div class="lh-col">
+        <div class="lh-ctitle"><span class="lh-ic ic-scorer">⌨</span> Scorer — per lapangan</div>
+        <div class="lh-sub">Bagikan ke marshal tiap lapangan · tanpa login</div>
+        <div class="courtrow" id="scorerGrid"></div>
+      </div>
+      <div class="lh-col">
+        <div class="lh-ctitle"><span class="lh-ic ic-tv">📺</span> TV / LED — layar besar</div>
+        <div class="lh-sub">Satu link per kategori · buka di layar berbeda · <a href="#" onclick="switchTab('tvset');return false;" style="color:var(--accent)">atur tampilan ⚙</a></div>
+        <div id="ledGrid"></div>
+      </div>
+      <div class="lh-col">
+        <div class="lh-ctitle"><span class="lh-ic ic-player">📱</span> Player — papan peserta</div>
+        <div class="lh-sub">Jadwal, standings, bracket</div>
+        <div id="playerGrid"></div>
+      </div>
     </div>
   </div>
 
@@ -265,11 +373,13 @@
     <button type="button" class="tabbtn active" data-tab="courts" onclick="switchTab('courts')">Courts &amp; Scores</button>
     <button type="button" class="tabbtn" data-tab="standings" onclick="switchTab('standings')">Standings</button>
     <button type="button" class="tabbtn" data-tab="bracket" onclick="switchTab('bracket')">Bracket</button>
+    <button type="button" class="tabbtn" data-tab="tvset" onclick="switchTab('tvset')">TV Setting <span class="nw">BARU</span></button>
   </div>
 
   <div id="tabCourts"><p class="empty">Pick an event to start scoring.</p></div>
   <div id="tabStandings" style="display:none;"></div>
   <div id="tabBracket" style="display:none;"></div>
+  <div id="tabTvset" style="display:none;"></div>
 </div>
 <div id="toast"></div>
 
@@ -436,10 +546,15 @@ async function load(){
     state.catId=want;
     const cs=$("catSelect");
     cs.innerHTML=state.categories.length ? state.categories.map(c=>`<option value="${esc(c.tournamentId)}" ${c.tournamentId===want?"selected":""}>${esc(catFullLabel(c))}</option>`).join("") : '<option value="">— no categories yet —</option>';
-    buildForCat(); buildAll(); loadDurations(); state.openRounds={};
+    buildForCat(); buildAll(); loadDurations();
+    state.sig=computeSig(payload); // tandai keadaan terkini; banner muncul kalau poll berbeda
+    hideUpdateBanner();
+    lastSync=new Date();
     renderSubtitle(); renderLinks(); $("tabbar").style.display=state.categories.length?"":"none";
     updateCatPickVisibility();
     renderActive();
+    updateLiveIndHeader();
+    startMonitor();
   }catch(e){ $("tabCourts").innerHTML=`<p class="empty err">Failed to load: ${esc(e.message)}</p>`; }
 }
 function reload(){ if(state.eventId) load(); }
@@ -486,41 +601,64 @@ function courtNumbers(){
   return [...set].sort((a,b)=>a-b);
 }
 
-// ---- links: scorer / LED / player ----
+// ---- TV config (tersimpan per event lewat endpoint settings yang sudah ada) ----
+const TV_DEFAULT={ title:"", theme:"", logo:1, qr:1, rotSec:15, sponsor:"", sponsorOn:0, spEvery:90 };
+function tvCfg(){
+  const d={...TV_DEFAULT};
+  try{ const raw=state.settings&&state.settings["tv_"+state.eventId]; const o=(typeof raw==="string")?JSON.parse(raw):raw; if(o) Object.assign(d,o); }catch(e){}
+  return d;
+}
+// Susun query param TV dari config (hanya yang berbeda dari default → link tetap pendek).
+function tvParams(cfg){
+  const p=[]; cfg=cfg||tvCfg();
+  if(cfg.title) p.push("title="+encodeURIComponent(cfg.title));
+  if(cfg.theme) p.push("theme="+encodeURIComponent(cfg.theme));
+  if(!cfg.qr) p.push("qr=0");
+  if(cfg.rotSec && +cfg.rotSec!==15) p.push("rot="+encodeURIComponent(cfg.rotSec));
+  if(cfg.sponsorOn && cfg.sponsor) p.push("sponsor="+encodeURIComponent(cfg.sponsor));
+  if(cfg.sponsorOn && cfg.spEvery && +cfg.spEvery!==90) p.push("spevery="+encodeURIComponent(cfg.spEvery));
+  return p;
+}
+function tvLinkFor(catTid){
+  const slug=String(state.event&&state.event.slug||"").trim()||slugify(state.event&&state.event.name);
+  const parts=[]; if(catTid) parts.push("cat="+encodeURIComponent(catTid));
+  parts.push(...tvParams());
+  return ORIGIN+"/tv/"+encodeURIComponent(slug)+(parts.length?("?"+parts.join("&")):"");
+}
+
+// ---- links: scorer / LED / player (panel rapi) ----
 function renderLinks(){
   const nums=courtNumbers();
-  // Court links selalu menyertakan ?e=<eventId> agar menunjuk ke event ini secara
-  // eksplisit — mendukung dua event berjalan bersamaan (tak ada konsep "satu event live").
+  const meta=[(state.event&&state.event.venue)||"", (nums.length?nums.length+" lapangan":"")].filter(Boolean).join(" · ");
+  $("lhEvent").textContent=(state.event?("· "+(state.event.name||"")+(meta?(" · "+meta):"")):"");
   const suffix="?e="+encodeURIComponent(state.eventId);
   $("scorerGrid").innerHTML=nums.map(n=>{
     const url=ORIGIN+"/court"+n+suffix;
-    return `<span class="linkchip" title="Click to copy" onclick="copyLink('${esc(url)}')"><span class="cn">/court${n}</span> <span style="color:var(--faint)">${esc(suffix)}</span></span>`;
-  }).join("");
-  // Use the event's frozen slug (rename-safe); fall back to the name-derived slug.
+    return `<span class="courtchip"><span class="cn">Court ${n}</span><span class="cp" title="Salin link" onclick="copyLink('${esc(url)}')">⧉</span></span>`;
+  }).join("") || '<span class="lh-sub">Belum ada lapangan.</span>';
   const slug=String(state.event&&state.event.slug||"").trim()||slugify(state.event&&state.event.name);
-  // LED/TV: link langsung ke event ini (bukan /tv generik). Bila ada 2+ kategori,
-  // beri SATU link per kategori (pakai ?cat=<tournamentId>) sehingga tiap layar
-  // menampilkan satu kategori saja — tidak berotasi bergantian.
-  const tvBase=ORIGIN+"/tv/"+encodeURIComponent(slug);
   const mbUrl=ORIGIN+"/mobile/"+encodeURIComponent(slug);
   const cats=state.categories||[];
+  const linkRow=(name,url,gear)=>`<div class="linkrow"><div class="lr-main"><div class="lr-name">${esc(name)}</div><div class="lr-url">${esc(url.replace(ORIGIN,""))}</div></div>`
+    +`<div class="lr-act"><a class="iconbtn" href="${esc(url)}" target="_blank" rel="noopener" title="Buka">↗</a>`
+    +`<span class="iconbtn" title="Salin" onclick="copyLink('${esc(url)}')">⧉</span>`
+    +(gear?`<span class="iconbtn" title="Atur tampilan TV" onclick="switchTab('tvset')">⚙</span>`:"")+`</div></div>`;
   let ledHtml;
-  if(cats.length>1){
-    ledHtml=cats.map(c=>{
-      const u=tvBase+"?cat="+encodeURIComponent(c.tournamentId);
-      return `<a class="linkchip led" href="${esc(u)}" target="_blank" rel="noopener"><span class="cn">TV · ${esc(catFullLabel(c))}</span> ↗</a>`
-        +`<span class="linkchip led" title="Copy" onclick="copyLink('${esc(u)}')">Copy</span>`;
-    }).join("");
-  } else {
-    ledHtml=`<a class="linkchip led" href="${esc(tvBase)}" target="_blank" rel="noopener"><span class="cn">/tv/${esc(slug)}</span> ↗</a>`
-      +`<span class="linkchip led" title="Copy" onclick="copyLink('${esc(tvBase)}')">Copy</span>`;
-  }
+  if(cats.length>1){ ledHtml=cats.map(c=>linkRow("TV · "+catFullLabel(c), tvLinkFor(c.tournamentId), true)).join(""); }
+  else { ledHtml=linkRow("TV layar besar", tvLinkFor(cats[0]&&cats[0].tournamentId), true); }
   $("ledGrid").innerHTML=ledHtml;
-  $("playerGrid").innerHTML=`<a class="linkchip player" href="${esc(mbUrl)}" target="_blank" rel="noopener"><span class="cn">/mobile/${esc(slug)}</span> ↗</a>`
-    +`<span class="linkchip player" title="Copy" onclick="copyLink('${esc(mbUrl)}')">Copy</span>`;
+  $("playerGrid").innerHTML=linkRow("Papan peserta", mbUrl, false);
   $("linksPanel").style.display="";
 }
-function copyLink(url){ (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(url):Promise.reject()).then(()=>toast("Link copied: "+url)).catch(()=>toast(url)); }
+function copyLink(url){ (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(url):Promise.reject()).then(()=>toast("Link disalin: "+url)).catch(()=>toast(url)); }
+function copyAllLinks(){
+  const slug=String(state.event&&state.event.slug||"").trim()||slugify(state.event&&state.event.name);
+  const lines=[];
+  courtNumbers().forEach(n=>lines.push("Court "+n+": "+ORIGIN+"/court"+n+"?e="+encodeURIComponent(state.eventId)));
+  (state.categories||[]).forEach(c=>lines.push("TV "+catFullLabel(c)+": "+tvLinkFor(c.tournamentId)));
+  lines.push("Papan peserta: "+ORIGIN+"/mobile/"+encodeURIComponent(slug));
+  copyLink(lines.join("\n"));
+}
 
 // ---- tabs ----
 function switchTab(tab){
@@ -529,20 +667,212 @@ function switchTab(tab){
   $("tabCourts").style.display=tab==="courts"?"":"none";
   $("tabStandings").style.display=tab==="standings"?"":"none";
   $("tabBracket").style.display=tab==="bracket"?"":"none";
+  $("tabTvset").style.display=tab==="tvset"?"":"none";
   updateCatPickVisibility();
   renderActive();
 }
-// Courts tab = semua kategori (fokus court) → sembunyikan dropdown kategori.
+// Courts & TV Setting = lintas-kategori → sembunyikan dropdown kategori.
 // Standings/Bracket = per kategori → tampilkan dropdown.
-function updateCatPickVisibility(){ const p=$("catSelect"); if(!p) return; const box=p.closest(".pick"); if(box) box.style.display=(state.tab==="courts")?"none":""; }
+function updateCatPickVisibility(){ const p=$("catSelect"); if(!p) return; const box=p.closest(".pick"); if(box) box.style.display=(state.tab==="courts"||state.tab==="tvset")?"none":""; }
 function renderActive(){
   if(state.tab==="courts") renderCourts();
   else if(state.tab==="standings") renderStandings();
+  else if(state.tab==="tvset") renderTvSettings();
   else renderBracket();
 }
 
+// ---- TV Setting tab ----
+function renderTvSettings(){
+  const wrap=$("tabTvset"); const cfg=tvCfg(); const cats=state.categories||[];
+  const sw=(id,on)=>`<button type="button" class="sw ${on?'':'off'}" id="${id}" onclick="this.classList.toggle('off')"><b></b></button>`;
+  const scr=cats.length?cats.map(c=>{
+    const u=tvLinkFor(c.tournamentId);
+    return `<div class="scrcard"><div class="sc-top"><span class="sc-name">${esc(catFullLabel(c))}</span>
+      <a class="btn btn-ghost btn-sm" href="${esc(u)}" target="_blank" rel="noopener">Buka layar ↗</a></div>
+      <div class="sc-link">${esc(u.replace(ORIGIN,""))} <span class="iconbtn" style="min-width:24px;height:24px" onclick="copyLink('${esc(u)}')">⧉</span></div></div>`;
+  }).join(""):'<div class="lh-sub">Belum ada kategori.</div>';
+  const allU=tvLinkFor("");
+  wrap.innerHTML=`
+  <div class="tvgrid">
+    <div class="setsec">
+      <h5>🖥️ Layar &amp; kategori</h5>
+      <div class="hint">Satu link per kategori (buka di layar/LED masing-masing), atau satu layar yang merotasi semua kategori.</div>
+      ${scr}
+      ${cats.length>1?`<div class="scrcard"><div class="sc-top"><span class="sc-name">Semua kategori (rotasi)</span>
+        <a class="btn btn-ghost btn-sm" href="${esc(allU)}" target="_blank" rel="noopener">Buka layar ↗</a></div>
+        <div class="sc-link">${esc(allU.replace(ORIGIN,""))} <span class="iconbtn" style="min-width:24px;height:24px" onclick="copyLink('${esc(allU)}')">⧉</span></div></div>`:""}
+    </div>
+    <div class="setsec">
+      <h5>🎨 Branding layar</h5>
+      <div class="hint">Judul, tema warna, logo, dan QR untuk penonton.</div>
+      <div class="frow"><span class="fl">Judul layar</span><input type="text" id="tvTitle" value="${esc(cfg.title||"")}" placeholder="${esc((state.event&&state.event.name)||"")}" style="width:230px"></div>
+      <div class="frow"><span class="fl">Tema</span><select id="tvTheme">
+        <option value="" ${!cfg.theme?"selected":""}>Otomatis (ikut layar)</option>
+        <option value="dark" ${cfg.theme==="dark"?"selected":""}>Gelap (default LED)</option>
+        <option value="light" ${cfg.theme==="light"?"selected":""}>Terang</option></select></div>
+      <div class="frow"><span class="fl">QR papan pemain <small>penonton scan untuk lihat di HP</small></span>${sw("tvQr",cfg.qr)}</div>
+    </div>
+    <div class="setsec">
+      <h5>🔁 Rotasi layar</h5>
+      <div class="hint">Saat satu layar menampilkan 2+ kategori/panel, konten bergantian otomatis.</div>
+      <div class="frow"><span class="fl">Durasi tiap panel</span><span><input type="number" id="tvRot" value="${esc(cfg.rotSec||15)}" min="5" max="120" style="width:64px"> detik</span></div>
+      <div class="frow"><span class="fl">Auto-refresh data layar</span><span style="color:var(--faint);font-size:12.5px">20 detik (tetap)</span></div>
+    </div>
+    <div class="setsec">
+      <h5>📣 Sponsor</h5>
+      <div class="hint">Gambar sponsor (URL) yang muncul bergantian di sela-sela. Beberapa URL dipisah koma.</div>
+      <div class="frow"><span class="fl">Tampilkan slot sponsor</span>${sw("tvSpOn",cfg.sponsorOn)}</div>
+      <div class="frow"><span class="fl">URL gambar</span><input type="text" id="tvSponsor" value="${esc(cfg.sponsor||"")}" placeholder="https://… , https://…" style="width:230px"></div>
+      <div class="frow"><span class="fl">Muncul setiap</span><span><input type="number" id="tvSpEvery" value="${esc(cfg.spEvery||90)}" min="20" max="600" style="width:64px"> detik</span></div>
+    </div>
+  </div>
+  <div class="setbar"><button type="button" class="btn btn-primary" onclick="saveTvSettings()">Simpan pengaturan TV</button>
+    <a class="btn btn-ghost" href="${esc(cats[0]?tvLinkFor(cats[0].tournamentId):allU)}" target="_blank" rel="noopener">Pratinjau TV ↗</a>
+    <span class="brhint" style="color:var(--muted);font-size:11.5px">Tersimpan per event — berlaku di semua layar &amp; link di atas.</span></div>`;
+}
+async function saveTvSettings(){
+  const cfg={
+    title:val("tvTitle"), theme:val("tvTheme"),
+    qr:$("tvQr").classList.contains("off")?0:1,
+    rotSec:parseInt(val("tvRot"))||15,
+    sponsorOn:$("tvSpOn").classList.contains("off")?0:1,
+    sponsor:val("tvSponsor"), spEvery:parseInt(val("tvSpEvery"))||90
+  };
+  try{
+    await api("settings",{method:"POST",body:{key:"tv_"+state.eventId, value:JSON.stringify(cfg)}});
+    state.settings["tv_"+state.eventId]=JSON.stringify(cfg);
+    toast("Pengaturan TV tersimpan — link layar diperbarui.");
+    renderLinks(); renderTvSettings();
+  }catch(e){ toast("Gagal simpan: "+((e&&e.message)||e),true); }
+}
+function val(id){ const e=$(id); return e?String(e.value||"").trim():""; }
+
 // ---- courts tab ----
 const byCid={};
+
+// ===== LIVE command-center: update-watcher + court board + status strip =====
+// Prinsip aman: halaman TIDAK pernah refresh otomatis. Poll ringan tiap 20s hanya
+// MENDETEKSI perubahan dari lapangan, lalu menampilkan banner "ada update — klik
+// Muat ulang". Scorer memencet refresh saat siap → skor/nama yang sedang diketik
+// tidak pernah tertimpa. Jam lapangan tetap berdetak lokal (tanpa ambil data).
+let AUTO_ON=true, POLL_MS=20000, CLOCK_MS=30000, POLL_TIMER=null, CLOCK_TIMER=null, lastSync=null;
+let pendingSig=null, dismissedSig=null, pendingSince=null;
+function nowMin(){ const d=new Date(); return d.getHours()*60+d.getMinutes(); }
+function hm(d){ return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
+function hms(d){ return hm(d)+":"+String(d.getSeconds()).padStart(2,"0"); }
+function durLabel(m){ m=Math.max(0,Math.round(m)); if(m<60) return m+"m"; const h=Math.floor(m/60), mm=m%60; return h+"j"+(mm?(" "+mm+"m"):""); }
+function sideName(m,side){
+  const nm=side==="a"?m.nameA:m.nameB, t=side==="a"?m.aTeam:m.bTeam, p1=side==="a"?m.aP1:m.bP1, p2=side==="a"?m.aP2:m.bP2;
+  return esc(nm||t||[p1,p2].filter(Boolean).join(" / ")||"TBD");
+}
+// Match "sekarang" per court = match belum selesai (punya 2 tim) dengan jam paling awal.
+function courtCurrent(n){
+  const list=state.allMatches.filter(m=>Number(m.court)===Number(n));
+  const total=list.length, done=list.filter(m=>m.status==="DONE").length;
+  const pending=list.filter(m=>m.status!=="DONE" && m.entrantA && m.entrantB)
+    .sort((a,b)=>(tkey(a.time)-tkey(b.time))||((a.slot||0)-(b.slot||0)));
+  return { total, done, cur: pending[0]||null };
+}
+function liveBoardHtml(){
+  const nums=courtNumbers().filter(n=>n>0);
+  const now=nowMin();
+  const cards=nums.map(n=>{
+    const {total,done,cur}=courtCurrent(n);
+    if(!total) return "";
+    if(!cur){
+      return `<div class="cb-card cb-free"><div class="cb-top"><span class="cb-ct">${courtLabel(n,"COURT")}</span><span class="cb-cnt">${done}/${total}</span></div>
+        <div class="cb-state">✓ Semua selesai</div></div>`;
+    }
+    const start=tkey(cur.time), dur=state.durations[cur.stage]||30;
+    let cls="cb-up", st="", sub="";
+    if(start>=1e9){ cls="cb-up"; st="Belum ada jam"; sub="atur di jadwal"; }
+    else if(now<start){ cls="cb-up"; st="Mulai "+fmtTime(cur.time); sub="dalam "+durLabel(start-now); }
+    else if(now<=start+dur){ cls="cb-live"; st="▶ Berjalan"; sub="sisa "+durLabel(start+dur-now)+" · "+fmtTime(cur.time)+"→"+addMin(cur.time,dur); }
+    else { cls="cb-over"; st="⏱ Lewat jadwal"; sub="+"+durLabel(now-(start+dur))+" lewat · harusnya "+addMin(cur.time,dur); }
+    return `<div class="cb-card ${cls}">
+      <div class="cb-top"><span class="cb-ct">${courtLabel(n,"COURT")}</span><span class="cb-cnt">${done}/${total}</span></div>
+      <div class="cb-match"><span>${sideName(cur,"a")}</span><i>vs</i><span>${sideName(cur,"b")}</span></div>
+      <div class="cb-meta">${cur.catLabel?`<span class="cb-cat">${esc(cur.catLabel)}</span>`:""}<span class="cb-lbl">${esc(cur.label)}</span></div>
+      <div class="cb-state">${st}${sub?` <span class="cb-sub">· ${esc(sub)}</span>`:""}</div>
+    </div>`;
+  }).join("");
+  if(!cards) return "";
+  const unassigned=state.allMatches.filter(m=>!(Number(m.court)>0) && m.status!=="DONE" && m.entrantA && m.entrantB).length;
+  return `<div class="board-h"><b>Lapangan — sekarang</b> <span class="muted">jam alat ${hm(new Date())}</span>${unassigned?` <span class="warnpill">${unassigned} match belum dapat lapangan</span>`:""}</div>
+    <div class="courtboard">${cards}</div>`;
+}
+function statusStripHtml(){
+  const done=state.allMatches.filter(m=>m.status==="DONE").length, tot=state.allMatches.length;
+  const pct=tot?Math.round(done/tot*100):0;
+  let nextLbl="", nextTime="";
+  try{ const ws=wavesOf(); const nx=ws.find(w=>w.list.some(m=>m.status!=="DONE")); if(nx){ nextLbl=nx.label; nextTime=fmtTime(nx.time); } }catch(e){}
+  const pending=pendingSig&&pendingSig!==dismissedSig;
+  const liveChip=!AUTO_ON?`<span class="livechip off">⏸ JEDA</span>`:(pending?`<span class="livechip upd">↻ ADA UPDATE</span>`:`<span class="livechip on">● LIVE</span>`);
+  const nextHtml=tot&&done>=tot?`<span class="ss-next ok">✓ Semua match selesai</span>`
+    :(nextLbl?`<span class="ss-next">Berikutnya: <b>${esc(nextLbl)}</b>${nextTime?` @ ${esc(nextTime)}`:""}</span>`:"");
+  return `<div class="ss-row">
+    <div class="ss-prog"><div class="ss-lab">Progres turnamen · <b>${done}/${tot}</b> match (${pct}%)</div><div class="progwrap"><div class="progbar" style="width:${pct}%"></div></div></div>
+    <div class="ss-side">${nextHtml}${liveChip}<span class="ss-sync muted">${lastSync?("diperbarui "+hms(lastSync)):"…"}</span></div>
+  </div>`;
+}
+function tickLive(){
+  if(state.tab!=="courts") return;
+  const s=$("statusStrip"); if(s) s.innerHTML=statusStripHtml();
+  const b=$("liveBoard"); if(b) b.innerHTML=liveBoardHtml();
+}
+function updateLiveIndHeader(){
+  const li=$("liveInd"); if(!li) return;
+  const pending=pendingSig&&pendingSig!==dismissedSig;
+  li.className="liveind "+(!AUTO_ON?"off":(pending?"upd":"on"));
+  li.textContent=!AUTO_ON?"⏸ JEDA":(pending?"↻ UPDATE":"● LIVE");
+  li.title=!AUTO_ON?"Pemantauan update dijeda":(pending?"Ada update — klik Muat ulang":("Memantau update"+(lastSync?(" · dimuat "+hms(lastSync)):"")));
+}
+// Tanda-tangan keadaan: berubah hanya kalau ada skor/pemenang/jadwal/lapangan yang berubah.
+function computeSig(p){
+  if(!p||!p.categories) return "";
+  const parts=[];
+  (p.categories||[]).forEach(cat=>{ try{ flattenCat(cat).forEach(m=>{
+    parts.push([m.matchId,m.status,m.scoreA,m.scoreB,m.sets,m.winner,m.court,m.time].join(":"));
+  }); }catch(e){} });
+  return parts.sort().join("|");
+}
+function showUpdateBanner(){
+  const el=$("updBanner"); if(!el) return;
+  if(!pendingSince) pendingSince=new Date();
+  el.innerHTML=`<span class="ub-dot"></span><span class="ub-msg"><b>Ada update dari lapangan.</b> Klik muat ulang saat kamu siap — skor yang sedang kamu isi tidak akan hilang.</span>`
+    +`<span class="ub-when">terdeteksi ${hms(pendingSince)}</span>`
+    +`<button type="button" class="btn btn-primary btn-sm" onclick="reload()">↻ Muat ulang</button>`
+    +`<button type="button" class="ub-x" title="Tutup (abaikan dulu)" onclick="dismissUpdateBanner()">✕</button>`;
+  el.style.display="";
+  updateLiveIndHeader();
+}
+function hideUpdateBanner(){ const el=$("updBanner"); if(el) el.style.display="none"; pendingSig=null; pendingSince=null; }
+function dismissUpdateBanner(){ const el=$("updBanner"); if(el) el.style.display="none"; dismissedSig=pendingSig; pendingSig=null; pendingSince=null; updateLiveIndHeader(); }
+// Poll ringan: DETEKSI perubahan saja, tidak pernah me-refresh halaman sendiri.
+async function pollUpdates(){
+  if(!AUTO_ON||!state.eventId||document.hidden) return;
+  try{
+    const data=await api(`tournament/event/${encodeURIComponent(state.eventId)}/public?live=1&fresh=1&_=${Date.now()}`);
+    const sig=computeSig(data);
+    if(!sig) return;
+    if(!state.sig){ state.sig=sig; return; }
+    if(sig!==state.sig){
+      pendingSig=sig;
+      if(sig!==dismissedSig) showUpdateBanner(); // kalau versi ini sudah di-abaikan → diam
+      else updateLiveIndHeader();
+    } else { hideUpdateBanner(); dismissedSig=null; updateLiveIndHeader(); } // sama lagi → bersihkan
+  }catch(e){}
+}
+function startMonitor(){ stopMonitor(); if(!AUTO_ON) return; POLL_TIMER=setInterval(pollUpdates,POLL_MS); CLOCK_TIMER=setInterval(tickLive,CLOCK_MS); }
+function stopMonitor(){ if(POLL_TIMER)clearInterval(POLL_TIMER); if(CLOCK_TIMER)clearInterval(CLOCK_TIMER); POLL_TIMER=CLOCK_TIMER=null; }
+function toggleLive(){
+  AUTO_ON=!AUTO_ON;
+  const p=$("livePause"); if(p) p.textContent=AUTO_ON?"⏸ Jeda pantau":"▶ Lanjut pantau";
+  updateLiveIndHeader(); tickLive();
+  if(AUTO_ON){ startMonitor(); pollUpdates(); } else { stopMonitor(); hideUpdateBanner(); }
+}
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) pollUpdates(); });
+
 // Command bar: progress + Mulai R1 + durasi per stage (+ Terapkan jadwal).
 function cmdBarHtml(waves){
   const D=state.durations||DUR_DEFAULT;
@@ -592,7 +922,20 @@ function renderCourts(){
       </div>
       <div class="rdbody"><div class="roundgrid">${cards}</div></div></div>`;
   }).join("");
-  wrap.innerHTML=cmdBarHtml(waves)+bodies;
+  const legend=`<div class="legend">
+    <span><i style="background:var(--accent)"></i> Sedang berjalan</span>
+    <span><i style="background:var(--danger)"></i> Lewat jadwal</span>
+    <span><i style="background:var(--faint)"></i> Akan datang</span>
+    <span><i style="background:var(--ok)"></i> Lapangan bebas</span>
+    <span style="margin-left:auto">Skor disimpan per match (tombol <b>Save score</b>) · update lapangan muncul sebagai notifikasi.</span>
+  </div>`;
+  wrap.innerHTML=
+    '<div id="statusStrip" class="statusstrip">'+statusStripHtml()+'</div>'
+    +'<div id="liveBoard">'+liveBoardHtml()+'</div>'
+    +'<div class="sec-h">Atur jadwal &amp; input skor</div>'
+    +cmdBarHtml(waves)
+    +legend
+    +bodies;
   state.allMatches.forEach(initStatus);
 }
 function toggleRound(key){ state.openRounds[key]=!state.openRounds[key]; renderCourts(); }
@@ -859,11 +1202,15 @@ function renderStandings(){
 }
 
 // ---- bracket tab ----
-function bracketControls(){
-  return `<div class="brctrls"><span class="brlbl">Generate bracket</span>
-    <button type="button" class="btn btn-primary btn-sm" onclick="generateBracket(0)">Per grup</button>
+let BR_EDIT=false; const brById={};
+function toggleBrEdit(){ BR_EDIT=!BR_EDIT; renderBracket(); }
+function bracketControls(hasBracket){
+  const tog=`<span class="bredit-tog">Mode edit <button type="button" class="sw ${BR_EDIT?'':'off'}" onclick="toggleBrEdit()"><b></b></button>${BR_EDIT?'<span class="editbadge">EDIT AKTIF</span>':''}</span>`;
+  return `<div class="brctrls">${hasBracket?tog:'<span class="brlbl">Generate bracket</span>'}
+    <button type="button" class="btn ${hasBracket?'btn-ghost':'btn-primary'} btn-sm" onclick="generateBracket(0)">${hasBracket?'↻ Generate ulang (per grup)':'Per grup'}</button>
     <button type="button" class="btn btn-ghost btn-sm" onclick="generateBracketTopN()">Top-N (peringkat)</button>
-    <span class="brhint">menimpa bracket kategori ini · seeding manual/custom di /engine</span></div>`;
+    ${hasBracket?'<button type="button" class="btn btn-ghost btn-sm" style="color:var(--danger);border-color:rgba(220,38,38,.4)" onclick="resetBracket()">Hapus bracket</button>':''}
+    <span class="brhint">${hasBracket?'Mode edit: ubah skor &amp; jam/lapangan per match. Ganti tim/urutan seeding lewat Generate ulang atau di /engine.':'menimpa bracket kategori ini · seeding manual/custom di /engine'}</span></div>`;
 }
 async function generateBracket(overall){
   const cat=currentCat(); if(!cat){ toast("Pilih kategori dulu",true); return; }
@@ -886,21 +1233,55 @@ function renderBracket(){
   const wrap=$("tabBracket"); const cat=currentCat();
   if(!cat){ wrap.innerHTML='<p class="empty">Select a category.</p>'; return; }
   const brackets=(cat.playoff&&cat.playoff.length)?cat.playoff:[];
-  if(!brackets.length){ wrap.innerHTML=bracketControls()+'<p class="empty">Belum ada bracket. Klik "Generate bracket" di atas (atau otomatis muncul saat semua match grup selesai).</p>'; return; }
-  wrap.innerHTML=bracketControls()+brackets.map(tierHtmlDesk).join("");
+  if(!brackets.length){ BR_EDIT=false; wrap.innerHTML=bracketControls(false)+'<p class="empty">Belum ada bracket. Klik "Generate bracket" di atas (atau otomatis muncul saat semua match grup selesai).</p>'; return; }
+  wrap.innerHTML=bracketControls(true)+brackets.map(tierHtmlDesk).join("");
 }
-// Bagan gaya /engine (dua sisi + tengah), tampil-saja (edit skor di tab Courts).
+// Bagan gaya /engine (dua sisi + tengah). Read-only, kecuali Mode edit → skor & jadwal.
 function prowDesk(m,numRounds){
   const bye=m.status==="BYE", done=m.status==="DONE";
   const aw=done&&String(m.winner)===String(m.entrantA), bw=done&&String(m.winner)===String(m.entrantB);
   const has=v=>v!==""&&v!=null;
   const nA=m.teamA?teamLabel(m.entrantA,m.teamA):(m.entrantA?"…":'<span class="tbd">TBD</span>');
   const nB=m.teamB?teamLabel(m.entrantB,m.teamB):(m.entrantB?"…":'<span class="tbd">TBD</span>');
-  const sA=bye?'':(has(m.scoreA)?esc(String(m.scoreA)):'–'), sB=bye?'':(has(m.scoreB)?esc(String(m.scoreB)):'–');
+  if(bye){ return `<div class="prow card bye"><div class="pteams"><span class="ln"><span class="nm">${nA}</span></span><span class="ln"><span class="nm">${nB}</span></span></div><span class="byebadge">BYE</span></div>`; }
+  // Mode edit: skor + jam/lapangan per match (butuh 2 tim).
+  if(BR_EDIT && m.entrantA && m.entrantB){
+    const cid=cssid(m.matchId); brById[cid]=m;
+    const opts=courtNumbers().map(n=>`<option value="${n}" ${n===m.court?"selected":""}>Lap ${n}</option>`).join("")+`<option value="0" ${!m.court?"selected":""}>—</option>`;
+    return `<div class="prow card bredit" id="brcard-${cid}">
+      <div class="bre-line"><span class="nm">${nA}</span><input class="bre-sin" id="brsa-${cid}" type="number" inputmode="numeric" min="0" value="${has(m.scoreA)?esc(String(m.scoreA)):""}"></div>
+      <div class="bre-line"><span class="nm">${nB}</span><input class="bre-sin" id="brsb-${cid}" type="number" inputmode="numeric" min="0" value="${has(m.scoreB)?esc(String(m.scoreB)):""}"></div>
+      <div class="bre-meta"><select id="brct-${cid}">${opts}</select><input type="time" id="brtm-${cid}" value="${esc(fmtTime(m.time))}"></div>
+      <div class="bre-save"><button type="button" class="btn btn-ghost btn-sm" onclick="saveBracketMeta('${cid}')">Simpan jadwal</button>
+        <button type="button" class="btn btn-ok btn-sm" onclick="saveBracketScore('${cid}')">✓ Simpan skor</button></div></div>`;
+  }
+  const sA=has(m.scoreA)?esc(String(m.scoreA)):'–', sB=has(m.scoreB)?esc(String(m.scoreB)):'–';
   const teams=`<div class="pteams"><span class="ln ${aw?'win':''}"><span class="nm">${nA}</span><span class="ps">${sA}</span></span><span class="ln ${bw?'win':''}"><span class="nm">${nB}</span><span class="ps">${sB}</span></span></div>`;
-  if(bye) return `<div class="prow card bye">${teams}<span class="byebadge">BYE</span></div>`;
   const meta=[m.court?courtLabel(m.court,"Lap"):"", fmtTime(m.time)].filter(Boolean).join(" · ");
   return `<div class="prow card ${done?'done':''}">${meta?`<div class="pmeta">${esc(meta)}</div>`:""}${teams}</div>`;
+}
+async function saveBracketScore(cid){
+  const m=brById[cid]; if(!m) return;
+  const a=val("brsa-"+cid), b=val("brsb-"+cid);
+  if(a!=="" && b!=="" && Number(a)===Number(b)){ toast("Playoff tak boleh seri — tentukan pemenang.",true); return; }
+  try{
+    await apiWithRetry("tournament/playoff/match",{method:"PUT",body:{matchId:m.matchId,tournamentId:m.tid,scoreA:a,scoreB:b}});
+    toast("Skor bracket tersimpan"); reload();
+  }catch(e){ toast("Gagal simpan skor: "+((e&&e.message)||e),true); }
+}
+async function saveBracketMeta(cid){
+  const m=brById[cid]; if(!m) return;
+  const court=val("brct-"+cid), time=val("brtm-"+cid);
+  try{
+    await apiWithRetry("tournament/match/meta",{method:"PUT",body:{matchId:m.matchId,tournamentId:m.tid,court:String(court||""),time:time}});
+    toast("Jadwal match tersimpan"); reload();
+  }catch(e){ toast("Gagal simpan jadwal: "+((e&&e.message)||e),true); }
+}
+async function resetBracket(){
+  const cat=currentCat(); if(!cat) return;
+  if(!confirm("Hapus seluruh bracket playoff kategori ini? Skor playoff yang sudah ada akan hilang. Grup tidak terpengaruh.")) return;
+  try{ await api("tournament/"+encodeURIComponent(cat.tournamentId)+"/playoff",{method:"DELETE"}); BR_EDIT=false; toast("Bracket dihapus"); reload(); }
+  catch(e){ toast("Gagal hapus bracket: "+((e&&e.message)||e),true); }
 }
 function tierHtmlDesk(b){
   const rs=b.rounds||[], last=rs.length-1; let leftC="", rightC="";
@@ -920,7 +1301,9 @@ $("who").textContent=(state.session&&state.session.username)||"—";
 // "Rapikan nama" hanya untuk superadmin (normalisasi global, bukan per-event).
 if(String((state.session&&state.session.role)||"").toLowerCase()==="superadmin"){ const b=$("normNamesBtn"); if(b) b.style.display=""; }
 loadEvents().catch(e=>toast(e.message,true));
-// MANUAL refresh only — the ↻ Refresh button. (No auto-refresh.)
+// Live monitor: poll ringan tiap 20 dtk (startMonitor() dipanggil dari load()) HANYA
+// mendeteksi perubahan → banner "Ada update, Muat ulang". Halaman tak pernah refresh
+// sendiri, jadi skor yang sedang diketik aman. Tombol "Jeda pantau" / ↻ Refresh tetap ada.
 </script>
 </body>
 </html>
