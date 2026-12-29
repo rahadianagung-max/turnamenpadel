@@ -253,6 +253,14 @@
   .legend span{display:inline-flex; align-items:center; gap:5px;}
   .legend i{width:10px; height:10px; border-radius:3px; display:inline-block;}
   .sec-h{font-family:'Space Grotesk',monospace; font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--faint); margin:0 2px 8px;}
+  .liveind.upd{color:#92400E; background:#FEF3C7; border-color:#FCD34D; animation:ubpulse 1.6s ease-in-out infinite;}
+  .livechip.upd{color:#92400E; background:#FEF3C7;}
+  .updbanner{display:flex; align-items:center; gap:12px; flex-wrap:wrap; background:#FFF7ED; border:1px solid #FDBA74; border-left:4px solid var(--accent); border-radius:var(--r); padding:12px 16px; margin-bottom:14px;}
+  .updbanner .ub-dot{width:10px; height:10px; border-radius:999px; background:var(--accent); flex:0 0 auto; animation:ubpulse 1.4s ease-in-out infinite;}
+  .updbanner .ub-msg{font-size:13.5px; color:#7C2D12; flex:1 1 240px;}
+  .updbanner .ub-when{font-size:11.5px; color:var(--warn); font-family:'Space Grotesk',monospace;}
+  .updbanner .ub-x{background:transparent; border:none; color:var(--warn); font-size:15px; cursor:pointer; padding:4px 6px; line-height:1;}
+  @keyframes ubpulse{0%,100%{opacity:1;} 50%{opacity:.45;}}
 </style>
 </head>
 <body>
@@ -261,8 +269,8 @@
     <div class="brand"><span class="logo">Turnamen<span class="dot">Padel</span></span><span class="tag">Scorer Desk</span></div>
     <div class="hactions">
       <span class="who">Admin: <b id="who">—</b></span>
-      <span class="liveind on" id="liveInd" title="Layar diperbarui otomatis tiap 20 detik">● LIVE</span>
-      <a href="#" id="livePause" onclick="toggleLive();return false;" title="Jeda/lanjutkan pembaruan otomatis">⏸ Jeda live</a>
+      <span class="liveind on" id="liveInd" title="Memantau update dari lapangan tiap 20 detik">● LIVE</span>
+      <a href="#" id="livePause" onclick="toggleLive();return false;" title="Jeda/lanjutkan pemantauan update">⏸ Jeda pantau</a>
       <a href="#" id="normNamesBtn" onclick="normalizeNames();return false;" style="display:none" title="Rapikan kapitalisasi semua nama pemain (Title Case)">Rapikan nama</a>
       <a href="/engine">Engine</a>
       <a href="#" onclick="logout();return false;">Log out</a>
@@ -283,6 +291,8 @@
   </div>
 
   <div class="subtitle" id="subtitle" style="display:none;"></div>
+
+  <div class="updbanner" id="updBanner" style="display:none;"></div>
 
   <div class="links" id="linksPanel" style="display:none;">
     <h4>Links</h4>
@@ -459,8 +469,8 @@ async function saveDurationsDefault(){
 }
 function addMin(t,min){ const b=tkey(t); if(b>=1e9) return ""; const x=((b+min)%1440+1440)%1440; return String(Math.floor(x/60)).padStart(2,"0")+":"+String(x%60).padStart(2,"0"); }
 
-async function load(quiet){
-  if(!quiet) $("tabCourts").innerHTML='<p class="empty">Loading…</p>';
+async function load(){
+  $("tabCourts").innerHTML='<p class="empty">Loading…</p>';
   try{
     // Admin desk: bypass the CDN cache (fresh=1 → no-store) and add a unique token so
     // an edit (names/score/schedule) shows on the next reload instead of the cached copy.
@@ -476,14 +486,15 @@ async function load(quiet){
     const cs=$("catSelect");
     cs.innerHTML=state.categories.length ? state.categories.map(c=>`<option value="${esc(c.tournamentId)}" ${c.tournamentId===want?"selected":""}>${esc(catFullLabel(c))}</option>`).join("") : '<option value="">— no categories yet —</option>';
     buildForCat(); buildAll(); loadDurations();
-    if(!quiet) state.openRounds={}; // auto-refresh preserves which rounds are expanded
+    state.sig=computeSig(payload); // tandai keadaan terkini; banner muncul kalau poll berbeda
+    hideUpdateBanner();
     lastSync=new Date();
     renderSubtitle(); renderLinks(); $("tabbar").style.display=state.categories.length?"":"none";
     updateCatPickVisibility();
     renderActive();
     updateLiveIndHeader();
-    if(!quiet) startLive();
-  }catch(e){ if(!quiet) $("tabCourts").innerHTML=`<p class="empty err">Failed to load: ${esc(e.message)}</p>`; }
+    startMonitor();
+  }catch(e){ $("tabCourts").innerHTML=`<p class="empty err">Failed to load: ${esc(e.message)}</p>`; }
 }
 function reload(){ if(state.eventId) load(); }
 // Superadmin: normalisasi kapitalisasi SEMUA nama pemain lama (Title Case). Pratinjau
@@ -587,8 +598,13 @@ function renderActive(){
 // ---- courts tab ----
 const byCid={};
 
-// ===== LIVE command-center: auto-refresh + court board + status strip =====
+// ===== LIVE command-center: update-watcher + court board + status strip =====
+// Prinsip aman: halaman TIDAK pernah refresh otomatis. Poll ringan tiap 20s hanya
+// MENDETEKSI perubahan dari lapangan, lalu menampilkan banner "ada update — klik
+// Muat ulang". Scorer memencet refresh saat siap → skor/nama yang sedang diketik
+// tidak pernah tertimpa. Jam lapangan tetap berdetak lokal (tanpa ambil data).
 let AUTO_ON=true, POLL_MS=20000, CLOCK_MS=30000, POLL_TIMER=null, CLOCK_TIMER=null, lastSync=null;
+let pendingSig=null, dismissedSig=null, pendingSince=null;
 function nowMin(){ const d=new Date(); return d.getHours()*60+d.getMinutes(); }
 function hm(d){ return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
 function hms(d){ return hm(d)+":"+String(d.getSeconds()).padStart(2,"0"); }
@@ -638,7 +654,8 @@ function statusStripHtml(){
   const pct=tot?Math.round(done/tot*100):0;
   let nextLbl="", nextTime="";
   try{ const ws=wavesOf(); const nx=ws.find(w=>w.list.some(m=>m.status!=="DONE")); if(nx){ nextLbl=nx.label; nextTime=fmtTime(nx.time); } }catch(e){}
-  const liveChip=AUTO_ON?`<span class="livechip on">● LIVE</span>`:`<span class="livechip off">⏸ JEDA</span>`;
+  const pending=pendingSig&&pendingSig!==dismissedSig;
+  const liveChip=!AUTO_ON?`<span class="livechip off">⏸ JEDA</span>`:(pending?`<span class="livechip upd">↻ ADA UPDATE</span>`:`<span class="livechip on">● LIVE</span>`);
   const nextHtml=tot&&done>=tot?`<span class="ss-next ok">✓ Semua match selesai</span>`
     :(nextLbl?`<span class="ss-next">Berikutnya: <b>${esc(nextLbl)}</b>${nextTime?` @ ${esc(nextTime)}`:""}</span>`:"");
   return `<div class="ss-row">
@@ -651,23 +668,58 @@ function tickLive(){
   const s=$("statusStrip"); if(s) s.innerHTML=statusStripHtml();
   const b=$("liveBoard"); if(b) b.innerHTML=liveBoardHtml();
 }
-function updateLiveIndHeader(){ const li=$("liveInd"); if(!li) return; li.className="liveind "+(AUTO_ON?"on":"off"); li.textContent=AUTO_ON?"● LIVE":"⏸ JEDA"; li.title=AUTO_ON?("Diperbarui otomatis"+(lastSync?(" · terakhir "+hms(lastSync)):"")):"Pembaruan otomatis dijeda"; }
-async function autoRefresh(){
-  if(!AUTO_ON||!state.eventId||document.hidden) return;
-  // Jangan menimpa saat admin sedang mengetik skor/nama/jadwal.
-  const ae=document.activeElement;
-  if(ae&&ae.closest&&ae.closest("#tabCourts")&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) return;
-  try{ await load(true); }catch(e){}
+function updateLiveIndHeader(){
+  const li=$("liveInd"); if(!li) return;
+  const pending=pendingSig&&pendingSig!==dismissedSig;
+  li.className="liveind "+(!AUTO_ON?"off":(pending?"upd":"on"));
+  li.textContent=!AUTO_ON?"⏸ JEDA":(pending?"↻ UPDATE":"● LIVE");
+  li.title=!AUTO_ON?"Pemantauan update dijeda":(pending?"Ada update — klik Muat ulang":("Memantau update"+(lastSync?(" · dimuat "+hms(lastSync)):"")));
 }
-function startLive(){ stopLive(); if(!AUTO_ON) return; POLL_TIMER=setInterval(autoRefresh,POLL_MS); CLOCK_TIMER=setInterval(tickLive,CLOCK_MS); }
-function stopLive(){ if(POLL_TIMER)clearInterval(POLL_TIMER); if(CLOCK_TIMER)clearInterval(CLOCK_TIMER); POLL_TIMER=CLOCK_TIMER=null; }
+// Tanda-tangan keadaan: berubah hanya kalau ada skor/pemenang/jadwal/lapangan yang berubah.
+function computeSig(p){
+  if(!p||!p.categories) return "";
+  const parts=[];
+  (p.categories||[]).forEach(cat=>{ try{ flattenCat(cat).forEach(m=>{
+    parts.push([m.matchId,m.status,m.scoreA,m.scoreB,m.sets,m.winner,m.court,m.time].join(":"));
+  }); }catch(e){} });
+  return parts.sort().join("|");
+}
+function showUpdateBanner(){
+  const el=$("updBanner"); if(!el) return;
+  if(!pendingSince) pendingSince=new Date();
+  el.innerHTML=`<span class="ub-dot"></span><span class="ub-msg"><b>Ada update dari lapangan.</b> Klik muat ulang saat kamu siap — skor yang sedang kamu isi tidak akan hilang.</span>`
+    +`<span class="ub-when">terdeteksi ${hms(pendingSince)}</span>`
+    +`<button type="button" class="btn btn-primary btn-sm" onclick="reload()">↻ Muat ulang</button>`
+    +`<button type="button" class="ub-x" title="Tutup (abaikan dulu)" onclick="dismissUpdateBanner()">✕</button>`;
+  el.style.display="";
+  updateLiveIndHeader();
+}
+function hideUpdateBanner(){ const el=$("updBanner"); if(el) el.style.display="none"; pendingSig=null; pendingSince=null; }
+function dismissUpdateBanner(){ const el=$("updBanner"); if(el) el.style.display="none"; dismissedSig=pendingSig; pendingSig=null; pendingSince=null; updateLiveIndHeader(); }
+// Poll ringan: DETEKSI perubahan saja, tidak pernah me-refresh halaman sendiri.
+async function pollUpdates(){
+  if(!AUTO_ON||!state.eventId||document.hidden) return;
+  try{
+    const data=await api(`tournament/event/${encodeURIComponent(state.eventId)}/public?live=1&fresh=1&_=${Date.now()}`);
+    const sig=computeSig(data);
+    if(!sig) return;
+    if(!state.sig){ state.sig=sig; return; }
+    if(sig!==state.sig){
+      pendingSig=sig;
+      if(sig!==dismissedSig) showUpdateBanner(); // kalau versi ini sudah di-abaikan → diam
+      else updateLiveIndHeader();
+    } else { hideUpdateBanner(); dismissedSig=null; updateLiveIndHeader(); } // sama lagi → bersihkan
+  }catch(e){}
+}
+function startMonitor(){ stopMonitor(); if(!AUTO_ON) return; POLL_TIMER=setInterval(pollUpdates,POLL_MS); CLOCK_TIMER=setInterval(tickLive,CLOCK_MS); }
+function stopMonitor(){ if(POLL_TIMER)clearInterval(POLL_TIMER); if(CLOCK_TIMER)clearInterval(CLOCK_TIMER); POLL_TIMER=CLOCK_TIMER=null; }
 function toggleLive(){
   AUTO_ON=!AUTO_ON;
-  const p=$("livePause"); if(p) p.textContent=AUTO_ON?"⏸ Jeda live":"▶ Lanjut live";
+  const p=$("livePause"); if(p) p.textContent=AUTO_ON?"⏸ Jeda pantau":"▶ Lanjut pantau";
   updateLiveIndHeader(); tickLive();
-  if(AUTO_ON){ startLive(); autoRefresh(); } else { stopLive(); }
+  if(AUTO_ON){ startMonitor(); pollUpdates(); } else { stopMonitor(); hideUpdateBanner(); }
 }
-document.addEventListener("visibilitychange",()=>{ if(!document.hidden) autoRefresh(); });
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) pollUpdates(); });
 
 // Command bar: progress + Mulai R1 + durasi per stage (+ Terapkan jadwal).
 function cmdBarHtml(waves){
@@ -723,7 +775,7 @@ function renderCourts(){
     <span><i style="background:var(--danger)"></i> Lewat jadwal</span>
     <span><i style="background:var(--faint)"></i> Akan datang</span>
     <span><i style="background:var(--ok)"></i> Lapangan bebas</span>
-    <span style="margin-left:auto">Skor disimpan per match (tombol <b>Save score</b>) · layar update otomatis.</span>
+    <span style="margin-left:auto">Skor disimpan per match (tombol <b>Save score</b>) · update lapangan muncul sebagai notifikasi.</span>
   </div>`;
   wrap.innerHTML=
     '<div id="statusStrip" class="statusstrip">'+statusStripHtml()+'</div>'
@@ -1059,8 +1111,9 @@ $("who").textContent=(state.session&&state.session.username)||"—";
 // "Rapikan nama" hanya untuk superadmin (normalisasi global, bukan per-event).
 if(String((state.session&&state.session.role)||"").toLowerCase()==="superadmin"){ const b=$("normNamesBtn"); if(b) b.style.display=""; }
 loadEvents().catch(e=>toast(e.message,true));
-// Live: layar diperbarui otomatis tiap 20 dtk (startLive() dipanggil dari load()).
-// Auto-refresh dilewati saat admin sedang mengetik; tombol "Jeda live" / ↻ Refresh tetap ada.
+// Live monitor: poll ringan tiap 20 dtk (startMonitor() dipanggil dari load()) HANYA
+// mendeteksi perubahan → banner "Ada update, Muat ulang". Halaman tak pernah refresh
+// sendiri, jadi skor yang sedang diketik aman. Tombol "Jeda pantau" / ↻ Refresh tetap ada.
 </script>
 </body>
 </html>
