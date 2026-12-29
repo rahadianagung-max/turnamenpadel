@@ -367,7 +367,12 @@ const state = { data:null };
 let RIGHT_ALT = false;
 // Category rotation for the right panel when the event has 2+ categories.
 let CAT_ROT = 0;
-const ROT_MS = 15000;      // 15s per rotating page (bracket Upper↔Lower, standings, qualification)
+// ?rot=<detik> dari TV Setting (admin) menyetel durasi tiap panel berotasi; default 15s.
+const ROT_MS = (parseInt(qs.get("rot"),10)*1000) || 15000;
+// ?title= override judul event di layar; ?theme=dark|light override tema.
+const TV_TITLE = (qs.get("title")||"").trim();
+const TV_THEME = (qs.get("theme")||"").trim();
+if(TV_THEME==="dark"||TV_THEME==="light") document.documentElement.setAttribute("data-theme", TV_THEME);
 let nextRotAt = 0;         // timestamp of the next category switch (for the countdown)
 let ROT_N = 0;             // categories in the currently shown rotating view (>1 => rotating)
 let STAND_PAGES = 1;       // group-standings pages (>1 => split per category & rotating)
@@ -1097,7 +1102,7 @@ async function load(){
     }
     applyTvTheme(d.event && d.event.theme);
     preloadSponsors(d.sponsors);
-    document.getElementById("evnm").textContent=d.event.name||"Tournament";
+    document.getElementById("evnm").textContent=TV_TITLE || d.event.name || "Tournament";
     document.getElementById("evTitle").textContent=d.event.venue||"";
     document.getElementById("evDate").textContent=fmtEventDate(d.event.date);
     render();
@@ -1115,6 +1120,8 @@ function mobileURL(){
 }
 function setupQR(){
   if(!EVENT_ID) return;
+  // ?qr=0 dari TV Setting menyembunyikan QR papan pemain.
+  if(qs.get("qr")==="0"){ const bx=document.getElementById("qrBox"); if(bx) bx.style.display="none"; return; }
   const url = mobileURL();
   const img = document.getElementById("qrImg");
   img.onerror = ()=>{ document.getElementById("qrBox").style.display="none"; };
@@ -1123,7 +1130,8 @@ function setupQR(){
 }
 
 // ---- Sponsor reel: every 10 min, play each logo for 3s, then back to the board ----
-const SPONSOR_EVERY_MS = 5 * 60 * 1000;   // play the reel every 5 minutes
+// ?spevery=<detik> dari TV Setting menyetel seberapa sering reel sponsor muncul; default 5 menit.
+const SPONSOR_EVERY_MS = (parseInt(qs.get("spevery"),10)*1000) || (5 * 60 * 1000);
 const SPONSOR_SHOW_MS  = 15000;           // each logo on screen for 15 seconds
 let _spPlaying = false;
 const URL_SPONSOR = (new URLSearchParams(location.search).get("sponsor")||"").trim();
