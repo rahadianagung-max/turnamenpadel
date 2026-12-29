@@ -219,6 +219,8 @@
   #toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
   #toast.err{border-left-color:var(--danger);}
   /* ===== LIVE command-center additions ===== */
+  .livectrl{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0 0 16px; padding:9px 13px; background:var(--panel); border:1px solid var(--line); border-radius:10px;}
+  .livectrl .lc-note{font-size:11.5px; color:var(--faint);}
   .liveind{font-family:'Space Grotesk',monospace; font-size:11px; font-weight:700; letter-spacing:.08em; padding:5px 9px; border-radius:999px; border:1px solid var(--line);}
   .liveind.on{color:#065F46; background:#DCFCE7; border-color:#86EFAC;}
   .liveind.off{color:var(--warn); background:#FEF3C7; border-color:#FCD34D;}
@@ -337,10 +339,6 @@
     <div class="brand"><span class="logo">Turnamen<span class="dot">Padel</span></span><span class="tag">Scorer Desk</span></div>
     <div class="hactions">
       <span class="who">Admin: <b id="who">—</b></span>
-      <span class="liveind on" id="liveInd" title="Memantau update dari lapangan tiap 20 detik">● LIVE</span>
-      <a href="#" id="livePause" onclick="toggleLive();return false;" title="Jeda/lanjutkan pemantauan update">⏸ Jeda pantau</a>
-      <a href="#" id="normNamesBtn" onclick="normalizeNames();return false;" style="display:none" title="Rapikan kapitalisasi semua nama pemain (Title Case)">Rapikan nama</a>
-      <a href="/engine">Engine</a>
       <a href="#" onclick="logout();return false;">Log out</a>
     </div>
   </header>
@@ -354,8 +352,6 @@
       <label>Category</label>
       <select id="catSelect" onchange="onPickCat(this.value)"><option value="">—</option></select>
     </div>
-    <button type="button" class="btn btn-primary" onclick="reload()">↻ Refresh</button>
-    <button type="button" class="btn btn-ghost" onclick="backfillTeamNames()" title="Isi nama tim entrant dari data pendaftaran (untuk kategori yang difinalisasi sebelum nama tim otomatis terbawa). Hanya mengisi yang masih kosong.">⤵ Backfill nama tim</button>
   </div>
 
   <div class="subtitle" id="subtitle" style="display:none;"></div>
@@ -380,6 +376,12 @@
         <div class="courtrow" id="scorerGrid"></div>
       </div>
     </div>
+  </div>
+
+  <div class="livectrl" id="liveCtrl" style="display:none;">
+    <span class="liveind on" id="liveInd" title="Memantau update dari lapangan tiap 20 detik">● LIVE</span>
+    <button type="button" class="btn btn-ghost btn-sm" id="livePause" onclick="toggleLive()" title="Jeda/lanjutkan pemantauan update dari lapangan">⏸ live update</button>
+    <span class="lc-note">Halaman tidak refresh sendiri · muncul notifikasi saat ada update dari lapangan.</span>
   </div>
 
   <div class="tabbar" id="tabbar" style="display:none;">
@@ -475,7 +477,7 @@ async function loadEvents(){
 }
 async function onPickEvent(eventId){
   state.eventId=eventId; state.matches=[]; state.event=null; state.payload=null; state.categories=[]; state.catId="";
-  if(!eventId){ $("tabCourts").innerHTML='<p class="empty">Select an event.</p>'; $("linksPanel").style.display="none"; $("tabbar").style.display="none"; $("subtitle").style.display="none"; $("catSelect").innerHTML='<option value="">—</option>'; localStorage.removeItem("tp_court_admin_event"); return; }
+  if(!eventId){ $("tabCourts").innerHTML='<p class="empty">Select an event.</p>'; $("linksPanel").style.display="none"; const lc=$("liveCtrl"); if(lc) lc.style.display="none"; $("tabbar").style.display="none"; $("subtitle").style.display="none"; $("catSelect").innerHTML='<option value="">—</option>'; localStorage.removeItem("tp_court_admin_event"); return; }
   localStorage.setItem("tp_court_admin_event",eventId);
   await load();
 }
@@ -602,7 +604,6 @@ function renderSubtitle(){
   if(!state.event){ st.style.display="none"; return; }
   const meta=[state.event.venue, state.event.date].filter(Boolean).join(" · ");
   st.innerHTML=`<span class="ev">${esc(state.event.name||"")}</span>`
-    + (cat?`<span class="catpill">${esc(catFullLabel(cat))}</span>`:"")
     + (meta?`<span class="meta">${esc(meta)}</span>`:"");
   st.style.display="";
 }
@@ -654,6 +655,7 @@ function renderLinks(){
     +`<span class="iconbtn" title="Salin" onclick="copyLink('${esc(url)}')">⧉</span></div></div>`;
   $("playerGrid").innerHTML=linkRow("Order of Play (papan peserta)", mbUrl);
   $("linksPanel").style.display="";
+  { const lc=$("liveCtrl"); if(lc) lc.style.display=""; }
   applyLinksCollapsed();
 }
 // Panel "Link Penting" bisa disembunyikan/ditampilkan (status disimpan per browser).
@@ -883,7 +885,7 @@ function startMonitor(){ stopMonitor(); if(!AUTO_ON) return; POLL_TIMER=setInter
 function stopMonitor(){ if(POLL_TIMER)clearInterval(POLL_TIMER); if(CLOCK_TIMER)clearInterval(CLOCK_TIMER); POLL_TIMER=CLOCK_TIMER=null; }
 function toggleLive(){
   AUTO_ON=!AUTO_ON;
-  const p=$("livePause"); if(p) p.textContent=AUTO_ON?"⏸ Jeda pantau":"▶ Lanjut pantau";
+  const p=$("livePause"); if(p) p.textContent=AUTO_ON?"⏸ live update":"▶ live update";
   updateLiveIndHeader(); tickLive();
   if(AUTO_ON){ startMonitor(); pollUpdates(); } else { stopMonitor(); hideUpdateBanner(); }
 }
@@ -1331,8 +1333,6 @@ function tierHtmlDesk(b){
 }
 
 $("who").textContent=(state.session&&state.session.username)||"—";
-// "Rapikan nama" hanya untuk superadmin (normalisasi global, bukan per-event).
-if(String((state.session&&state.session.role)||"").toLowerCase()==="superadmin"){ const b=$("normNamesBtn"); if(b) b.style.display=""; }
 loadEvents().catch(e=>toast(e.message,true));
 // Live monitor: poll ringan tiap 20 dtk (startMonitor() dipanggil dari load()) HANYA
 // mendeteksi perubahan → banner "Ada update, Muat ulang". Halaman tak pernah refresh
