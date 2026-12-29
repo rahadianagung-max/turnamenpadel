@@ -81,8 +81,10 @@
   @media (max-width:900px){ .roundgrid{grid-template-columns:repeat(2,1fr);} }
   @media (max-width:600px){ .roundgrid{grid-template-columns:1fr;} }
 
-  .mcard{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:11px 12px;}
-  .mcard.st-done{border-color:rgba(56,211,159,.30);}
+  .mcard{background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--line); border-radius:12px; padding:11px 12px; transition:border-color .2s, background .2s;}
+  .mcard.st-done{border-color:rgba(16,185,129,.45); border-left-color:var(--ok); background:rgba(16,185,129,.055);}
+  .mcard.st-live{border-color:rgba(255,87,34,.5); border-left-color:var(--accent); background:rgba(255,87,34,.06);}
+  .mcard.st-up{border-color:rgba(220,38,38,.42); border-left-color:var(--danger); background:rgba(220,38,38,.05);}
   .mtop{display:flex; align-items:center; gap:7px; margin-bottom:9px; flex-wrap:wrap;}
   /* COURT & GROUP must be clearly visible */
   .cbig{font-family:'Plus Jakarta Sans',sans-serif; color:#fff; background:var(--accent); font-weight:800; padding:3px 10px; border-radius:6px; font-size:14px; letter-spacing:.02em;}
@@ -266,7 +268,9 @@
   .lh-head{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:13px 18px; border-bottom:1px solid var(--line); background:linear-gradient(180deg,var(--panel),var(--panel2)); flex-wrap:wrap;}
   .lh-head h4{margin:0; display:flex; align-items:center; gap:9px; font-family:'Space Grotesk',sans-serif; font-size:15px;}
   .lh-eventpill{font-size:11.5px; color:var(--muted); font-weight:500;}
-  .lh-body{display:grid; grid-template-columns:1.1fr 1fr 1fr; gap:0;}
+  .lh-headact{display:flex; gap:8px; flex-wrap:wrap;}
+  .lh-caret{cursor:pointer; color:var(--accent); font-size:12px; user-select:none;}
+  .lh-body{display:grid; grid-template-columns:1fr 1fr; gap:0;}
   .lh-col{padding:14px 18px; border-right:1px solid var(--line);}
   .lh-col:last-child{border-right:none;}
   .lh-ctitle{display:flex; align-items:center; gap:8px; font-family:'Space Grotesk',monospace; font-size:11px; letter-spacing:.07em; text-transform:uppercase; color:var(--faint); margin-bottom:4px;}
@@ -313,6 +317,17 @@
   .prow .bre-meta{display:flex; gap:6px; align-items:center; margin:6px 0 2px;}
   .prow .bre-meta select,.prow .bre-meta input{padding:5px 7px; font-size:12px;}
   .prow .bre-save{display:flex; justify-content:flex-end; gap:6px; margin-top:6px;}
+  .prow.bredit.tbd{border-color:#CBD5E1; background:#F8FAFC;}
+  .prow .bre-tbd{font-size:10.5px; color:var(--muted); margin:2px 0 4px; line-height:1.35;}
+  /* Standings inline name/team editor */
+  .stpen{border:1px solid var(--line); background:transparent; color:var(--accent); cursor:pointer; border-radius:6px; padding:1px 6px; font-size:12px; line-height:1.4; margin-left:4px;}
+  .stpen:hover{border-color:var(--accent);}
+  .stedit-hint{color:var(--accent2);}
+  .st-editrow td{background:#F1F5F9; padding:9px 10px !important;}
+  .stedit .se-row{display:flex; gap:6px; margin-bottom:6px;}
+  .stedit .se-row input{flex:1;}
+  .stedit input{width:100%; padding:7px 9px; font-size:12.5px;}
+  .stedit .se-act{display:flex; gap:6px; margin-top:6px;}
   .btn-ok{background:var(--ok); color:#fff; border:none;}
 </style>
 </head>
@@ -348,23 +363,21 @@
   <div class="updbanner" id="updBanner" style="display:none;"></div>
 
   <div class="card linkhub" id="linksPanel" style="display:none;">
-    <div class="lh-head"><h4>🔗 Link berbagi <span class="lh-eventpill" id="lhEvent"></span></h4>
-      <button type="button" class="btn btn-ghost btn-sm" onclick="copyAllLinks()">Salin semua</button></div>
-    <div class="lh-body">
+    <div class="lh-head"><h4><span class="lh-caret" id="lhCaret" onclick="toggleLinks()">▾</span> 🔗 Link Penting</h4>
+      <div class="lh-headact">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="copyAllLinks()">Salin semua</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="lhToggle" onclick="toggleLinks()">Sembunyikan</button>
+      </div></div>
+    <div class="lh-body" id="lhBody">
+      <div class="lh-col">
+        <div class="lh-ctitle"><span class="lh-ic ic-player">📋</span> OOP — order of play</div>
+        <div class="lh-sub">Jadwal, standings &amp; bracket · papan peserta</div>
+        <div id="playerGrid"></div>
+      </div>
       <div class="lh-col">
         <div class="lh-ctitle"><span class="lh-ic ic-scorer">⌨</span> Scorer — per lapangan</div>
         <div class="lh-sub">Bagikan ke marshal tiap lapangan · tanpa login</div>
         <div class="courtrow" id="scorerGrid"></div>
-      </div>
-      <div class="lh-col">
-        <div class="lh-ctitle"><span class="lh-ic ic-tv">📺</span> TV / LED — layar besar</div>
-        <div class="lh-sub">Satu link per kategori · buka di layar berbeda · <a href="#" onclick="switchTab('tvset');return false;" style="color:var(--accent)">atur tampilan ⚙</a></div>
-        <div id="ledGrid"></div>
-      </div>
-      <div class="lh-col">
-        <div class="lh-ctitle"><span class="lh-ic ic-player">📱</span> Player — papan peserta</div>
-        <div class="lh-sub">Jadwal, standings, bracket</div>
-        <div id="playerGrid"></div>
       </div>
     </div>
   </div>
@@ -629,8 +642,6 @@ function tvLinkFor(catTid){
 // ---- links: scorer / LED / player (panel rapi) ----
 function renderLinks(){
   const nums=courtNumbers();
-  const meta=[(state.event&&state.event.venue)||"", (nums.length?nums.length+" lapangan":"")].filter(Boolean).join(" · ");
-  $("lhEvent").textContent=(state.event?("· "+(state.event.name||"")+(meta?(" · "+meta):"")):"");
   const suffix="?e="+encodeURIComponent(state.eventId);
   $("scorerGrid").innerHTML=nums.map(n=>{
     const url=ORIGIN+"/court"+n+suffix;
@@ -638,25 +649,28 @@ function renderLinks(){
   }).join("") || '<span class="lh-sub">Belum ada lapangan.</span>';
   const slug=String(state.event&&state.event.slug||"").trim()||slugify(state.event&&state.event.name);
   const mbUrl=ORIGIN+"/mobile/"+encodeURIComponent(slug);
-  const cats=state.categories||[];
-  const linkRow=(name,url,gear)=>`<div class="linkrow"><div class="lr-main"><div class="lr-name">${esc(name)}</div><div class="lr-url">${esc(url.replace(ORIGIN,""))}</div></div>`
+  const linkRow=(name,url)=>`<div class="linkrow"><div class="lr-main"><div class="lr-name">${esc(name)}</div><div class="lr-url">${esc(url.replace(ORIGIN,""))}</div></div>`
     +`<div class="lr-act"><a class="iconbtn" href="${esc(url)}" target="_blank" rel="noopener" title="Buka">↗</a>`
-    +`<span class="iconbtn" title="Salin" onclick="copyLink('${esc(url)}')">⧉</span>`
-    +(gear?`<span class="iconbtn" title="Atur tampilan TV" onclick="switchTab('tvset')">⚙</span>`:"")+`</div></div>`;
-  let ledHtml;
-  if(cats.length>1){ ledHtml=cats.map(c=>linkRow("TV · "+catFullLabel(c), tvLinkFor(c.tournamentId), true)).join(""); }
-  else { ledHtml=linkRow("TV layar besar", tvLinkFor(cats[0]&&cats[0].tournamentId), true); }
-  $("ledGrid").innerHTML=ledHtml;
-  $("playerGrid").innerHTML=linkRow("Papan peserta", mbUrl, false);
+    +`<span class="iconbtn" title="Salin" onclick="copyLink('${esc(url)}')">⧉</span></div></div>`;
+  $("playerGrid").innerHTML=linkRow("Order of Play (papan peserta)", mbUrl);
   $("linksPanel").style.display="";
+  applyLinksCollapsed();
 }
+// Panel "Link Penting" bisa disembunyikan/ditampilkan (status disimpan per browser).
+function linksCollapsed(){ try{ return localStorage.getItem("tp_desk_links_hidden")==="1"; }catch(e){ return false; } }
+function applyLinksCollapsed(){
+  const hide=linksCollapsed(); const b=$("lhBody"), c=$("lhCaret"), t=$("lhToggle");
+  if(b) b.style.display=hide?"none":"";
+  if(c) c.textContent=hide?"▸":"▾";
+  if(t) t.textContent=hide?"Tampilkan":"Sembunyikan";
+}
+function toggleLinks(){ try{ localStorage.setItem("tp_desk_links_hidden", linksCollapsed()?"0":"1"); }catch(e){} applyLinksCollapsed(); }
 function copyLink(url){ (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(url):Promise.reject()).then(()=>toast("Link disalin: "+url)).catch(()=>toast(url)); }
 function copyAllLinks(){
   const slug=String(state.event&&state.event.slug||"").trim()||slugify(state.event&&state.event.name);
   const lines=[];
-  courtNumbers().forEach(n=>lines.push("Court "+n+": "+ORIGIN+"/court"+n+"?e="+encodeURIComponent(state.eventId)));
-  (state.categories||[]).forEach(c=>lines.push("TV "+catFullLabel(c)+": "+tvLinkFor(c.tournamentId)));
-  lines.push("Papan peserta: "+ORIGIN+"/mobile/"+encodeURIComponent(slug));
+  lines.push("Order of Play (papan peserta): "+ORIGIN+"/mobile/"+encodeURIComponent(slug));
+  courtNumbers().forEach(n=>lines.push("Scorer Court "+n+": "+ORIGIN+"/court"+n+"?e="+encodeURIComponent(state.eventId)));
   copyLink(lines.join("\n"));
 }
 
@@ -819,6 +833,8 @@ function tickLive(){
   if(state.tab!=="courts") return;
   const s=$("statusStrip"); if(s) s.innerHTML=statusStripHtml();
   const b=$("liveBoard"); if(b) b.innerHTML=liveBoardHtml();
+  // Warnai ulang blok court sesuai jam alat — tanpa menyentuh input skor yang sedang diisi.
+  Object.keys(byCid).forEach(cid=>{ const m=byCid[cid], el=$("card-"+cid); if(m&&el){ el.classList.remove("st-done","st-live","st-up"); el.classList.add("st-"+phaseOf(m)); } });
 }
 function updateLiveIndHeader(){
   const li=$("liveInd"); if(!li) return;
@@ -902,7 +918,7 @@ function renderCourts(){
   const wrap=$("tabCourts");
   if(!state.categories.length){ wrap.innerHTML='<p class="empty">No categories yet.</p>'; return; }
   const nums=courtNumbers();
-  if(!state.allMatches.length){ wrap.innerHTML=cmdBarHtml(null)+'<p class="empty">No matches scheduled yet.</p>'; return; }
+  if(!state.allMatches.length){ wrap.innerHTML='<p class="empty">No matches scheduled yet.</p>'; return; }
   const waves=wavesOf();
   const bodies=waves.map((w,i)=>{
     if(!(w.key in state.openRounds)) state.openRounds[w.key]=(i<2); // default: 2 round pertama terbuka
@@ -917,23 +933,20 @@ function renderCourts(){
         <span class="tri" onclick="toggleRound('${esc(w.key)}')">▶</span>
         <span class="rn" onclick="toggleRound('${esc(w.key)}')">${esc(w.label)}</span>
         <span class="stg">${esc(STAGE_LABEL[w.stage]||w.stage)} · ${dur}'</span>
-        <span class="rtime"><input type="time" id="rt-${cid}" value="${esc(fmtTime(w.time))}">${w.time?'<span class="arr">→ '+esc(endT)+'</span>':''}<button type="button" class="btn btn-ghost btn-sm" onclick="applyWaveTime('${esc(w.key)}')">Terapkan jam</button></span>
+        ${w.time?`<span class="rtime"><span class="arr">${esc(fmtTime(w.time))} → ${esc(endT)}</span></span>`:''}
         ${pill}<span class="rcnt">${n} court</span>
       </div>
       <div class="rdbody"><div class="roundgrid">${cards}</div></div></div>`;
   }).join("");
   const legend=`<div class="legend">
+    <span><i style="background:var(--ok)"></i> Skor sudah masuk</span>
     <span><i style="background:var(--accent)"></i> Sedang berjalan</span>
-    <span><i style="background:var(--danger)"></i> Lewat jadwal</span>
-    <span><i style="background:var(--faint)"></i> Akan datang</span>
-    <span><i style="background:var(--ok)"></i> Lapangan bebas</span>
-    <span style="margin-left:auto">Skor disimpan per match (tombol <b>Save score</b>) · update lapangan muncul sebagai notifikasi.</span>
+    <span><i style="background:var(--danger)"></i> Akan datang / belum main</span>
+    <span style="margin-left:auto">Warna blok = status court · skor disimpan per match (tombol <b>Save / Revise</b>).</span>
   </div>`;
   wrap.innerHTML=
     '<div id="statusStrip" class="statusstrip">'+statusStripHtml()+'</div>'
     +'<div id="liveBoard">'+liveBoardHtml()+'</div>'
-    +'<div class="sec-h">Atur jadwal &amp; input skor</div>'
-    +cmdBarHtml(waves)
     +legend
     +bodies;
   state.allMatches.forEach(initStatus);
@@ -998,37 +1011,32 @@ function teamRow(cid,side,m){
       <input class="sin" id="${side}-${cid}" type="number" inputmode="numeric" min="0" value="${has(sc)?esc(String(sc)):""}">
     </div>`;
 }
+// Status visual per match card: done=hijau, sedang berjalan=orange, akan datang=merah.
+function phaseOf(m){
+  if(m.status==="DONE") return "done";
+  const start=tkey(m.time), dur=state.durations[m.stage]||30, now=nowMin();
+  if(start>=1e9) return "up";   // belum ada jam → akan datang
+  if(now<start) return "up";    // belum mulai → akan datang
+  return "live";                // sudah mulai (termasuk lewat jadwal) → sedang berjalan
+}
 function mcard(m,nums){
   const cid=cssid(m.matchId); byCid[cid]=m;
   const done=m.status==="DONE";
   const opts=nums.map(n=>`<option value="${n}" ${n===m.court?"selected":""}>${n}</option>`).join("")+(m.court?"":`<option value="0" selected>—</option>`);
-  return `<div class="mcard ${done?'st-done':''}" id="card-${cid}">
+  return `<div class="mcard st-${phaseOf(m)}" id="card-${cid}">
     <div class="mtop"><span class="cbig">${courtLabel(m.court,"COURT")}</span><span class="gbig">${esc(m.label)}</span>${m.catLabel?`<span class="mcat">${esc(m.catLabel)}</span>`:""}${String(m.scoreMode)==="bo3"?`<span class="bo3tag">BO3</span>`:""}<span class="badge" id="badge-${cid}"></span></div>
     ${String(m.scoreMode)==="bo3"?`<div class="sethdr"><span>Set 1</span><span>Set 2</span><span class="opt">Set 3*</span></div>`:""}
     ${teamRow(cid,"a",m)}
     <div class="sep"></div>
     ${teamRow(cid,"b",m)}
     ${String(m.scoreMode)==="bo3"?`<div class="setfoot">Menang 2 set dulu · Set 3 hanya kalau 1–1${m.sets?` · <b>Set ${setsTally(m.sets)}</b>`:""}</div>`:""}
-    <div class="nameedit" id="edit-${cid}">
-      <div class="grp"><div class="glab">Team A — players &amp; team name</div>
-        <div class="row2"><input id="eaP1-${cid}" value="${esc(m.aP1)}" placeholder="Player 1"><input id="eaP2-${cid}" value="${esc(m.aP2)}" placeholder="Player 2"></div>
-        <input id="eaT-${cid}" value="${esc(m.aTeam)}" placeholder="Team name (optional)">
-        <button type="button" class="btn btn-ghost btn-sm" onclick="saveTeam('${cid}','a')">Save Team A</button>
-      </div>
-      <div class="grp"><div class="glab">Team B — players &amp; team name</div>
-        <div class="row2"><input id="ebP1-${cid}" value="${esc(m.bP1)}" placeholder="Player 1"><input id="ebP2-${cid}" value="${esc(m.bP2)}" placeholder="Player 2"></div>
-        <input id="ebT-${cid}" value="${esc(m.bTeam)}" placeholder="Team name (optional)">
-        <button type="button" class="btn btn-ghost btn-sm" onclick="saveTeam('${cid}','b')">Save Team B</button>
-      </div>
-    </div>
     <div class="sched">
       <label>Court</label><select id="ct-${cid}">${opts}</select>
       <label>Time</label><input type="time" id="tm-${cid}" value="${esc(fmtTime(m.time))}">
     </div>
     <div class="mactions">
-      <button type="button" class="btn btn-ghost btn-sm edit" onclick="toggleEdit('${cid}')" title="Edit player / team names">✎ Names</button>
-      <button type="button" class="btn btn-ghost btn-sm" onclick="saveMeta('${cid}')">Schedule</button>
-      ${done?`<button type="button" class="btn btn-ghost btn-sm" style="color:#b45309;border-color:rgba(180,83,9,.45)" onclick="resetScore('${cid}')" title="Kosongkan skor & kembalikan match ke status belum selesai (mis. skor terlanjur diisi padahal belum main)">↺ Reset skor</button>`:""}
+      <button type="button" class="btn btn-ghost btn-sm" onclick="saveMeta('${cid}')" title="Simpan court &amp; jam match ini">📅 Edit schedule</button>
+      ${done?`<button type="button" class="btn btn-ghost btn-sm" style="color:#b45309;border-color:rgba(180,83,9,.45)" onclick="resetScore('${cid}')" title="Kosongkan skor & kembalikan match ke status belum selesai">↺ Reset skor</button>`:""}
       <button type="button" class="btn btn-primary btn-sm" onclick="saveScore('${cid}')">${done?"Revise score":"Save score"}</button>
     </div>
   </div>`;
@@ -1187,18 +1195,38 @@ function renderStandings(){
     const rows=(g.standings||[]).map(s=>{
       const cls=split?(s.rank<=N?'champ':'prosp'):(N&&s.rank<=N?'top':'');
       const pa=(s.ga!=null)?s.ga:(Number(s.gf||0)-Number(s.gd||0));
+      const e=(cat.entrants||{})[s.entrantId]||{}; const ce=cssid(s.entrantId);
+      const penEdit=s.entrantId?`<button type="button" class="stpen" title="Edit nama pemain / tim" onclick="stEditToggle('${ce}')">✎</button>`:"";
+      const editRow=s.entrantId?`<tr class="st-editrow" id="stedit-${ce}" style="display:none;"><td colspan="8">
+        <div class="stedit">
+          <div class="se-row"><input id="stp1-${ce}" value="${esc(e.player1||"")}" placeholder="Pemain 1"><input id="stp2-${ce}" value="${esc(e.player2||"")}" placeholder="Pemain 2"></div>
+          <input id="stt-${ce}" value="${esc(e.teamName||"")}" placeholder="Nama tim (opsional)">
+          <div class="se-act"><button type="button" class="btn btn-primary btn-sm" onclick="stSaveEntrant('${ce}','${esc(s.entrantId)}')">Simpan</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="stEditToggle('${ce}')">Batal</button></div>
+        </div></td></tr>`:"";
       return `<tr class="${cls}">
         <td class="rk">${s.rank}</td>
-        <td class="tteam">${teamLabel(s.entrantId, s.team)}</td>
+        <td class="tteam">${teamLabel(s.entrantId, s.team)} ${penEdit}</td>
         <td>${s.played}/${denom}</td><td>${s.wins}</td><td>${s.losses}</td>
-        <td>${s.gd>0?"+":""}${s.gd}</td><td>${s.gf!=null?s.gf:"–"}</td><td>${pa}</td></tr>`;
+        <td>${s.gd>0?"+":""}${s.gd}</td><td>${s.gf!=null?s.gf:"–"}</td><td>${pa}</td></tr>${editRow}`;
     }).join("");
     const advText=split?`Rank 1${N>1?`–${N}`:''} → Championship · Rank ${N+1}+ → Prospect`:(N?`Top ${N} advance`:"");
     return `<div class="stcard"><h3>Group ${esc(g.label)}</h3>
-      <div class="stnote">${advText?esc(advText)+' · ':''}${esc(rankNote)}</div>
+      <div class="stnote">${advText?esc(advText)+' · ':''}${esc(rankNote)} · <span class="stedit-hint">✎ untuk edit nama pemain / tim</span></div>
       <table class="st"><thead><tr><th>#</th><th class="tteam">Pair</th><th>P</th><th>W</th><th>L</th><th>PD</th><th>PF</th><th>PA</th></tr></thead>
       <tbody>${rows||'<tr><td colspan="8" class="empty">—</td></tr>'}</tbody></table></div>`;
   }).join("")+'</div>';
+}
+function stEditToggle(ce){ const el=$("stedit-"+ce); if(el) el.style.display=(el.style.display==="none"||!el.style.display)?"":"none"; }
+// Edit nama pemain & nama tim dari tab Standings → entrant record (propagasi ke semua tampilan).
+async function stSaveEntrant(ce,eid){
+  if(!eid){ toast("Entrant belum ada",true); return; }
+  const p1=val("stp1-"+ce), p2=val("stp2-"+ce), team=val("stt-"+ce);
+  if(!p1||!p2){ toast("Nama kedua pemain wajib diisi",true); return; }
+  try{
+    await apiWithRetry("tournament/entrant",{method:"PUT",body:{entrantId:eid,updates:{player1Name:p1,player2Name:p2,teamName:team}}});
+    toast("Nama peserta tersimpan"); reload();
+  }catch(e){ toast("Gagal simpan nama: "+((e&&e.message)||e),true); }
 }
 
 // ---- bracket tab ----
@@ -1210,7 +1238,7 @@ function bracketControls(hasBracket){
     <button type="button" class="btn ${hasBracket?'btn-ghost':'btn-primary'} btn-sm" onclick="generateBracket(0)">${hasBracket?'↻ Generate ulang (per grup)':'Per grup'}</button>
     <button type="button" class="btn btn-ghost btn-sm" onclick="generateBracketTopN()">Top-N (peringkat)</button>
     ${hasBracket?'<button type="button" class="btn btn-ghost btn-sm" style="color:var(--danger);border-color:rgba(220,38,38,.4)" onclick="resetBracket()">Hapus bracket</button>':''}
-    <span class="brhint">${hasBracket?'Mode edit: ubah skor &amp; jam/lapangan per match. Ganti tim/urutan seeding lewat Generate ulang atau di /engine.':'menimpa bracket kategori ini · seeding manual/custom di /engine'}</span></div>`;
+    <span class="brhint">${hasBracket?'Mode edit: ubah skor &amp; jam/lapangan per match — slot TBD pun bisa diatur jam/lapangannya. Ganti tim/urutan seeding lewat Generate ulang atau di /engine.':'menimpa bracket kategori ini · seeding manual/custom di /engine'}</span></div>`;
 }
 async function generateBracket(overall){
   const cat=currentCat(); if(!cat){ toast("Pilih kategori dulu",true); return; }
@@ -1244,16 +1272,21 @@ function prowDesk(m,numRounds){
   const nA=m.teamA?teamLabel(m.entrantA,m.teamA):(m.entrantA?"…":'<span class="tbd">TBD</span>');
   const nB=m.teamB?teamLabel(m.entrantB,m.teamB):(m.entrantB?"…":'<span class="tbd">TBD</span>');
   if(bye){ return `<div class="prow card bye"><div class="pteams"><span class="ln"><span class="nm">${nA}</span></span><span class="ln"><span class="nm">${nB}</span></span></div><span class="byebadge">BYE</span></div>`; }
-  // Mode edit: skor + jam/lapangan per match (butuh 2 tim).
-  if(BR_EDIT && m.entrantA && m.entrantB){
-    const cid=cssid(m.matchId); brById[cid]=m;
+  // Mode edit: jam/lapangan selalu bisa diubah (termasuk slot TBD); skor hanya saat 2 tim sudah pasti.
+  if(BR_EDIT && m.matchId){
+    const cid=cssid(m.matchId); brById[cid]={...m, tid:m.tid||(currentCat()&&currentCat().tournamentId)||""};
+    const bothKnown=!!(m.entrantA && m.entrantB);
     const opts=courtNumbers().map(n=>`<option value="${n}" ${n===m.court?"selected":""}>Lap ${n}</option>`).join("")+`<option value="0" ${!m.court?"selected":""}>—</option>`;
-    return `<div class="prow card bredit" id="brcard-${cid}">
-      <div class="bre-line"><span class="nm">${nA}</span><input class="bre-sin" id="brsa-${cid}" type="number" inputmode="numeric" min="0" value="${has(m.scoreA)?esc(String(m.scoreA)):""}"></div>
-      <div class="bre-line"><span class="nm">${nB}</span><input class="bre-sin" id="brsb-${cid}" type="number" inputmode="numeric" min="0" value="${has(m.scoreB)?esc(String(m.scoreB)):""}"></div>
+    const line=(nm,id,sc)=>bothKnown
+      ? `<div class="bre-line"><span class="nm">${nm}</span><input class="bre-sin" id="${id}-${cid}" type="number" inputmode="numeric" min="0" value="${has(sc)?esc(String(sc)):""}"></div>`
+      : `<div class="bre-line"><span class="nm">${nm}</span></div>`;
+    return `<div class="prow card bredit${bothKnown?'':' tbd'}" id="brcard-${cid}">
+      ${line(nA,"brsa",m.scoreA)}
+      ${line(nB,"brsb",m.scoreB)}
+      ${bothKnown?"":'<div class="bre-tbd">Slot TBD — atur jam &amp; lapangan dulu; skor menyusul setelah tim pasti.</div>'}
       <div class="bre-meta"><select id="brct-${cid}">${opts}</select><input type="time" id="brtm-${cid}" value="${esc(fmtTime(m.time))}"></div>
       <div class="bre-save"><button type="button" class="btn btn-ghost btn-sm" onclick="saveBracketMeta('${cid}')">Simpan jadwal</button>
-        <button type="button" class="btn btn-ok btn-sm" onclick="saveBracketScore('${cid}')">✓ Simpan skor</button></div></div>`;
+        ${bothKnown?`<button type="button" class="btn btn-ok btn-sm" onclick="saveBracketScore('${cid}')">✓ Simpan skor</button>`:""}</div></div>`;
   }
   const sA=has(m.scoreA)?esc(String(m.scoreA)):'–', sB=has(m.scoreB)?esc(String(m.scoreB)):'–';
   const teams=`<div class="pteams"><span class="ln ${aw?'win':''}"><span class="nm">${nA}</span><span class="ps">${sA}</span></span><span class="ln ${bw?'win':''}"><span class="nm">${nB}</span><span class="ps">${sB}</span></span></div>`;
