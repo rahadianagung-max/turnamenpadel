@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#090D14">
+<title>Scorer Tennis — TurnamenPadel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@700;800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#090D14; --panel:#0F1620; --panel2:#131C28; --line:#243040;
+    --orange:#FF5900; --volt:#D2F802; --mut:#8A98A8; --faint:#5C6B7A; --white:#F4F8FC;
+    --ok:#10B981; --danger:#E23B2E;
+    --mono:'JetBrains Mono',monospace; --disp:'Space Grotesk',sans-serif; --body:'Plus Jakarta Sans',sans-serif;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{margin:0; background:var(--ink); color:var(--white); font-family:var(--body); overflow:hidden; overscroll-behavior:none;}
+  button{font-family:inherit; cursor:pointer; border:0; background:none; color:inherit;}
+  .hide{display:none !important;}
+
+  /* top bar */
+  .top{height:46px; display:flex; align-items:center; gap:10px; padding:0 12px; border-bottom:1px solid var(--line); background:var(--panel2);}
+  .cbig{font-family:var(--disp); font-weight:700; color:var(--ink); background:var(--volt); padding:3px 10px; border-radius:3px; font-size:13px; white-space:nowrap;}
+  .cat{font-family:var(--mono); font-size:10px; color:var(--mut); letter-spacing:.06em; text-transform:uppercase; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; min-width:0;}
+  .tb-act{display:flex; gap:6px; margin-left:auto;}
+  .ic{font-family:var(--mono); font-size:11px; color:var(--mut); border:1px solid var(--line); border-radius:4px; padding:5px 9px; white-space:nowrap;}
+  .ic.sync{border-color:var(--ok); color:var(--ok);} .ic.sync.pending{border-color:var(--orange); color:var(--orange);} .ic.sync.err{border-color:var(--danger); color:var(--danger);}
+
+  /* play area */
+  #scorer{position:absolute; top:46px; left:0; right:0; bottom:0; display:grid; grid-template-columns:1fr 1.3fr 1fr;}
+  @media (max-width:700px) and (orientation:portrait){ #scorer{grid-template-columns:1fr 1.1fr 1fr;} }
+  .tapz{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; user-select:none; transition:background .08s;}
+  .tapz:active{filter:brightness(1.25);}
+  .tapz.left{background:linear-gradient(180deg,rgba(255,89,0,.16),rgba(255,89,0,.05)); border-right:1px solid var(--line);}
+  .tapz.right{background:linear-gradient(180deg,rgba(210,248,2,.14),rgba(210,248,2,.04)); border-left:1px solid var(--line);}
+  .tapz .plus{font-family:var(--disp); font-weight:700; font-size:min(7vw,30px);}
+  .tapz.left .plus{color:var(--orange);} .tapz.right .plus{color:var(--volt);}
+  .tapz .tnm{font-family:var(--disp); font-weight:700; font-size:min(5.5vw,22px); text-align:center; padding:0 8px; line-height:1.05; max-width:100%; overflow:hidden; text-overflow:ellipsis;}
+  .tapz .sub{font-size:min(3.2vw,12px); color:var(--mut); text-align:center; padding:0 8px;}
+  .tapz .hint{font-family:var(--mono); font-size:9px; color:var(--faint); letter-spacing:.06em; margin-top:2px;}
+  .tapz.game .plus{color:#fff; font-size:min(8vw,34px);}
+  .tapz.disabled{opacity:.35; pointer-events:none;}
+
+  /* center board */
+  .board{display:flex; flex-direction:column; background:var(--panel); min-width:0;}
+  .brow{flex:1; display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:8px; padding:6px 10px; min-height:0;}
+  .brow.b2{border-top:1px solid var(--line);}
+  .srv{width:9px; height:9px; border-radius:999px; background:var(--orange); flex:none; opacity:0;}
+  .brow.serve .srv{opacity:1;}
+  .bteam{min-width:0;}
+  .bteam .nm{font-family:var(--disp); font-weight:700; font-size:min(3.6vw,15px); line-height:1.05; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .bright{display:flex; align-items:center; gap:7px;}
+  .sets{display:flex; gap:3px;}
+  .scell{font-family:var(--mono); font-weight:800; font-size:min(3.4vw,15px); min-width:19px; height:28px; padding:0 2px; display:flex; align-items:center; justify-content:center; background:#0A0F16; border:1px solid var(--line); border-radius:3px; color:var(--mut);}
+  .scell.cur{border-color:var(--volt); color:var(--volt);}
+  .scell.won{color:var(--ok);}
+  .pt{font-family:var(--mono); font-weight:800; font-size:min(11vw,46px); line-height:.9; width:min(18vw,78px); text-align:center; color:var(--orange);}
+  .pt.ad{color:var(--volt);} .pt.gp{color:#fff;}
+  .pt.tb{color:var(--white); font-size:min(9vw,38px);}
+  .bmid{padding:5px 8px; text-align:center; border-top:1px solid var(--line); border-bottom:1px solid var(--line); background:var(--panel2);}
+  .bmid .st{font-family:var(--mono); font-size:10px; letter-spacing:.05em; color:var(--mut); text-transform:uppercase;}
+  .bmid .st b{color:var(--white);}
+  .bmid.gold{background:rgba(255,89,0,.18);} .bmid.gold .st{color:#FFD2B8;} .bmid.gold .st b{color:#fff;}
+  .deuce{display:inline-flex; gap:3px; margin-left:5px; vertical-align:middle;}
+  .dpip{width:8px; height:8px; border-radius:999px; border:1px solid var(--faint);}
+  .dpip.on{background:var(--orange); border-color:var(--orange);} .dpip.gold{background:#fff; border-color:#fff;}
+  .bfoot{display:flex; gap:6px; justify-content:center; padding:6px; border-top:1px solid var(--line);}
+  .bfoot button{font-family:var(--mono); font-size:10px; letter-spacing:.04em; background:#0A0F16; border:1px solid var(--line); color:var(--mut); padding:7px 11px; border-radius:999px;}
+  .bfoot button.done{border-color:var(--ok); color:var(--ok);}
+
+  /* overlays (picker / messages) */
+  .ov{position:absolute; inset:0; background:rgba(5,8,12,.92); z-index:20; display:flex; flex-direction:column; padding:16px; overflow:auto;}
+  .ov h2{font-family:var(--disp); font-size:17px; margin:0 0 4px;}
+  .ov .sub{color:var(--mut); font-size:12.5px; margin:0 0 14px;}
+  .mlist{display:flex; flex-direction:column; gap:8px; max-width:640px; width:100%; margin:0 auto;}
+  .mitem{display:flex; align-items:center; gap:10px; padding:11px 13px; border:1px solid var(--line); border-radius:6px; background:var(--panel); text-align:left;}
+  .mitem:active{border-color:var(--orange);}
+  .mitem .mt{font-family:var(--mono); font-size:11px; color:var(--volt); width:46px; flex:none;}
+  .mitem .mn{flex:1; min-width:0;} .mitem .mn b{font-family:var(--disp); font-size:14px; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .mitem .mn span{font-size:11px; color:var(--mut);}
+  .mitem .mst{font-family:var(--mono); font-size:10px; letter-spacing:.05em; padding:3px 7px; border-radius:999px; border:1px solid var(--line); color:var(--mut); white-space:nowrap;}
+  .mitem .mst.done{border-color:var(--ok); color:var(--ok);} .mitem .mst.live{border-color:var(--orange); color:var(--orange);}
+  .ovclose{position:absolute; top:12px; right:14px; font-family:var(--mono); font-size:12px; color:var(--mut); border:1px solid var(--line); border-radius:6px; padding:7px 11px; background:var(--panel);}
+  .empty{color:var(--mut); font-size:13px; text-align:center; margin-top:40px;}
+
+  /* config bar */
+  .cfgbar{display:flex; flex-wrap:wrap; gap:14px; align-items:flex-end; max-width:640px; margin:0 auto 14px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:14px;}
+  .cfgbar .fld{display:flex; flex-direction:column; gap:5px;}
+  .cfgbar label{font-family:var(--mono); font-size:9.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--faint);}
+  .seg{display:flex; border:1px solid var(--line); border-radius:6px; overflow:hidden;}
+  .seg button{padding:8px 12px; font-size:12px; font-family:var(--disp); font-weight:700; color:var(--mut); background:#0A0F16;}
+  .seg button.on{background:var(--volt); color:var(--ink);}
+  .cfgbar .go{font-family:var(--disp); font-weight:700; background:var(--orange); color:var(--ink); padding:11px 18px; border-radius:6px;}
+  .cfghint{font-size:11px; color:var(--mut); max-width:640px; margin:0 auto 10px; line-height:1.5;}
+
+  #toast{position:fixed; left:50%; bottom:18px; transform:translateX(-50%) translateY(8px); background:#0A0F16; border:1px solid var(--line); border-left:4px solid var(--volt); color:var(--white); padding:11px 16px; border-radius:8px; font-size:13px; z-index:40; opacity:0; transition:opacity .2s, transform .2s; max-width:90vw;}
+  #toast.show{opacity:1; transform:translateX(-50%) translateY(0);} #toast.err{border-left-color:var(--danger);}
+
+  .rotate{position:absolute; inset:0; background:var(--ink); z-index:30; display:none; flex-direction:column; align-items:center; justify-content:center; gap:10px; color:var(--mut); text-align:center; padding:24px;}
+  .rotate .big{font-size:40px;} .rotate b{color:var(--white); font-family:var(--disp);}
+  @media (orientation:portrait) and (max-height:520px){ .rotate{display:flex;} }
+</style>
+</head>
+<body>
+  <div class="top">
+    <span class="cbig" id="courtBadge">COURT ?</span>
+    <span class="cat" id="matchCat">Memuat…</span>
+    <div class="tb-act">
+      <span class="ic sync" id="syncInd">● tersimpan</span>
+      <button class="ic" onclick="openPicker()">⇄ match</button>
+    </div>
+  </div>
+
+  <div id="scorer" class="hide">
+    <button class="tapz left" id="tapA" ontouchstart="tapTouch('A',event)" onclick="tapClick('A')">
+      <span class="plus" id="plusA">+ POIN</span>
+      <span class="tnm" id="nmAL">—</span>
+      <span class="sub" id="subAL"></span>
+      <span class="hint">tap di sisi ini</span>
+    </button>
+
+    <div class="board">
+      <div class="brow b1" id="rowA">
+        <span class="srv" id="srvA"></span>
+        <div class="bteam"><div class="nm" id="nmAB">—</div></div>
+        <div class="bright"><div class="sets" id="setsA"></div><div class="pt" id="ptA">0</div></div>
+      </div>
+      <div class="bmid" id="bmid"><span class="st" id="bmidTxt">—</span></div>
+      <div class="brow b2" id="rowB">
+        <span class="srv" id="srvB"></span>
+        <div class="bteam"><div class="nm" id="nmBB">—</div></div>
+        <div class="bright"><div class="sets" id="setsB"></div><div class="pt" id="ptB">0</div></div>
+      </div>
+      <div class="bfoot">
+        <button id="undoBtn" onclick="doUndo()">↶ Undo</button>
+        <button id="resetBtn" onclick="doReset()">⟲ Reset</button>
+        <button id="doneBtn" class="done hide" onclick="openPicker()">✓ Selesai — match lain</button>
+      </div>
+    </div>
+
+    <button class="tapz right" id="tapB" ontouchstart="tapTouch('B',event)" onclick="tapClick('B')">
+      <span class="plus" id="plusB">+ POIN</span>
+      <span class="tnm" id="nmBL">—</span>
+      <span class="sub" id="subBL"></span>
+      <span class="hint">tap di sisi ini</span>
+    </button>
+  </div>
+
+  <!-- picker / config overlay -->
+  <div class="ov hide" id="picker">
+    <button class="ovclose" onclick="closePicker()">tutup ✕</button>
+    <h2 id="pkTitle">Pilih pertandingan</h2>
+    <p class="sub" id="pkSub">Lapangan ini — pilih match untuk mulai input poin.</p>
+    <div id="pkBody" class="mlist"></div>
+  </div>
+
+  <div class="rotate"><span class="big">↻</span><div>Putar HP ke <b>horizontal</b><br>untuk scorer yang nyaman.</div></div>
+  <div id="toast"></div>
+
+<script>
+/* =========================================================================
+   Tennis scoring engine (inline; mirrors scratchpad/tennis-engine, unit-tested)
+   ========================================================================= */
+var TennisEngine = (function(){
+  "use strict";
+  function defCfg(c){ c=c||{}; return {
+    sets: c.sets===3?3:1,
+    gamesPerSet: c.gamesPerSet>0?c.gamesPerSet:6,
+    winByTwoGames: c.winByTwoGames!==false,
+    tiebreak: c.tiebreak!==false,
+    tiebreakTo: c.tiebreakTo>0?c.tiebreakTo:7,
+    gameRule: ["adv","golden","star"].indexOf(c.gameRule)>=0?c.gameRule:"adv",
+  };}
+  function newMatch(cfg){ cfg=defCfg(cfg); return {
+    cfg, setsWon:{A:0,B:0}, completedSets:[], gamesA:0, gamesB:0, ptA:0, ptB:0,
+    server:"A", deuceCount:0, inTiebreak:false, done:false, winner:"", hist:[], updatedAt:0,
+  };}
+  var PT=["0","15","30","40"];
+  function setsToWin(cfg){ return cfg.sets===3?2:1; }
+  function snap(s){ return { setsWon:{A:s.setsWon.A,B:s.setsWon.B}, completedSets:s.completedSets.map(function(p){return [p[0],p[1]];}), gamesA:s.gamesA, gamesB:s.gamesB, ptA:s.ptA, ptB:s.ptB, server:s.server, deuceCount:s.deuceCount, inTiebreak:s.inTiebreak, done:s.done, winner:s.winner }; }
+  function restore(s,k){ s.setsWon={A:k.setsWon.A,B:k.setsWon.B}; s.completedSets=k.completedSets.map(function(p){return [p[0],p[1]];}); s.gamesA=k.gamesA; s.gamesB=k.gamesB; s.ptA=k.ptA; s.ptB=k.ptB; s.server=k.server; s.deuceCount=k.deuceCount; s.inTiebreak=k.inTiebreak; s.done=k.done; s.winner=k.winner; }
+  function other(t){ return t==="A"?"B":"A"; }
+  function isGoldenPoint(s){ if(s.inTiebreak||s.done) return false; var r=s.cfg.gameRule; if(s.ptA<3||s.ptB<3) return false; if(s.ptA!==s.ptB) return false; if(r==="golden") return true; if(r==="star") return s.deuceCount>=3; return false; }
+  function winGame(s,w){ if(w==="A") s.gamesA++; else s.gamesB++; s.ptA=0; s.ptB=0; s.deuceCount=0; s.server=other(s.server);
+    var cfg=s.cfg, gp=cfg.gamesPerSet, ga=s.gamesA, gb=s.gamesB, setWinner="";
+    if(!cfg.winByTwoGames){ if(ga>=gp&&ga>gb) setWinner="A"; else if(gb>=gp&&gb>ga) setWinner="B"; }
+    else { if(ga>=gp&&ga-gb>=2) setWinner="A"; else if(gb>=gp&&gb-ga>=2) setWinner="B";
+      if(!setWinner&&cfg.tiebreak&&ga===gp&&gb===gp){ s.inTiebreak=true; s.ptA=0; s.ptB=0; } }
+    if(setWinner) finishSet(s,setWinner);
+  }
+  function finishSet(s,w){ s.completedSets.push([s.gamesA,s.gamesB]); s.setsWon[w]++; s.gamesA=0; s.gamesB=0; s.ptA=0; s.ptB=0; s.deuceCount=0; s.inTiebreak=false; if(s.setsWon[w]>=setsToWin(s.cfg)){ s.done=true; s.winner=w; } }
+  function winTiebreak(s,w){ var gp=s.cfg.gamesPerSet; if(w==="A") s.gamesA=gp+1; else s.gamesB=gp+1; finishSet(s,w); }
+  function applyPoint(s,t){ if(s.done||(t!=="A"&&t!=="B")) return s; s.hist.push(snap(s)); if(s.hist.length>80) s.hist.shift();
+    if(s.inTiebreak){ if(t==="A") s.ptA++; else s.ptB++; var need=s.cfg.tiebreakTo, hi=Math.max(s.ptA,s.ptB), lo=Math.min(s.ptA,s.ptB); if(hi>=need&&hi-lo>=2) winTiebreak(s, s.ptA>s.ptB?"A":"B"); s.updatedAt=Date.now(); return s; }
+    var rule=s.cfg.gameRule, golden=isGoldenPoint(s);
+    if(t==="A") s.ptA++; else s.ptB++;
+    if(s.ptA>=3&&s.ptB>=3&&s.ptA===s.ptB){ s.deuceCount++; s.ptA=3; s.ptB=3; }
+    if(golden){ winGame(s,t); s.updatedAt=Date.now(); return s; }
+    if(s.ptA>=4&&s.ptA-s.ptB>=2) winGame(s,"A"); else if(s.ptB>=4&&s.ptB-s.ptA>=2) winGame(s,"B");
+    s.updatedAt=Date.now(); return s;
+  }
+  function undo(s){ if(!s.hist||!s.hist.length) return s; restore(s, s.hist.pop()); s.updatedAt=Date.now(); return s; }
+  function pointLabel(s,t){ if(s.inTiebreak) return String(t==="A"?s.ptA:s.ptB); var me=t==="A"?s.ptA:s.ptB, op=t==="A"?s.ptB:s.ptA; if(me>=3&&op>=3){ if(me===op) return "40"; if(me>op) return "Ad"; return "40"; } return PT[Math.min(me,3)]; }
+  function view(s){ return { cfg:s.cfg, setsWon:{A:s.setsWon.A,B:s.setsWon.B}, completedSets:s.completedSets.map(function(p){return [p[0],p[1]];}), gamesA:s.gamesA, gamesB:s.gamesB, ptA:pointLabel(s,"A"), ptB:pointLabel(s,"B"), server:s.server, deuceCount:s.deuceCount, inTiebreak:s.inTiebreak, golden:isGoldenPoint(s), done:s.done, winner:s.winner }; }
+  function bigScore(s){ var sets=s.completedSets.slice(); if(!s.done&&(s.gamesA||s.gamesB||s.ptA||s.ptB)) sets.push([s.gamesA,s.gamesB]); var sd=sets.map(function(p){return p[0]+"-"+p[1];}).join(","); return { scoreA:s.setsWon.A, scoreB:s.setsWon.B, setsDetail:sd, done:s.done }; }
+  function rehydrate(o){ var s=newMatch(o&&o.cfg); if(o){ s.setsWon={A:(o.setsWon&&o.setsWon.A)||0,B:(o.setsWon&&o.setsWon.B)||0}; s.completedSets=(o.completedSets||[]).map(function(p){return [p[0],p[1]];}); s.gamesA=o.gamesA||0; s.gamesB=o.gamesB||0; s.ptA=o.ptA||0; s.ptB=o.ptB||0; s.server=o.server==="B"?"B":"A"; s.deuceCount=o.deuceCount||0; s.inTiebreak=!!o.inTiebreak; s.done=!!o.done; s.winner=o.winner||""; s.updatedAt=o.updatedAt||0; } s.hist=[]; return s; }
+  function forSend(s){ var c=snap(s); c.cfg=s.cfg; c.updatedAt=s.updatedAt||Date.now(); return c; } // no hist
+  return { defCfg:defCfg, newMatch:newMatch, applyPoint:applyPoint, undo:undo, view:view, bigScore:bigScore, isGoldenPoint:isGoldenPoint, rehydrate:rehydrate, forSend:forSend };
+})();
+
+/* =========================================================================
+   Page
+   ========================================================================= */
+var BASE = location.protocol.indexOf("http")===0 ? "/api" : "https://www.turnamenpadel.com/api";
+var LEVEL = {beginner:"Beginner",upper_beginner:"Upper Beginner",lower_bronze:"Lower Bronze",bronze:"Bronze",upper_bronze:"Upper Bronze",silver:"Silver",gold:"Gold",platinum:"Platinum",open:"Open"};
+var $ = function(id){ return document.getElementById(id); };
+var esc = function(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); };
+function toast(msg,isErr){ var t=$("toast"); t.textContent=msg; t.className=isErr?"err show":"show"; clearTimeout(t._t); t._t=setTimeout(function(){ t.className=""; },3200); }
+
+var state = { court:"", eventId:"", eventName:"", matches:[], cur:null, s:null };
+
+async function api(path, opts){ opts=opts||{};
+  var res = await fetch(BASE+"/"+path, { method:opts.method||"GET", headers:{"Content-Type":"application/json"}, body:opts.body?JSON.stringify(opts.body):undefined });
+  var data={}; try{ data=await res.json(); }catch(e){}
+  if(!res.ok) throw new Object({status:res.status, data:data});
+  return data;
+}
+
+function catLabel(c){ return {MD:"Men's Doubles",WD:"Women's Doubles",MIXED:"Mixed"}[c]||c||""; }
+function fmtTime(t){ var s=String(t==null?"":t).trim(); if(!s) return ""; var ap=/(am|pm)/i.exec(s); var x=s.replace(/\s*(am|pm)/i,"").trim(); var p=x.split(/[:.]/); var h=parseInt(p[0],10), m=parseInt(p[1],10); if(isNaN(h)) return s; if(isNaN(m)) m=0; if(ap){var pm=/pm/i.test(ap[0]); if(pm&&h<12)h+=12; if(!pm&&h===12)h=0;} h=((h%24)+24)%24; m=((m%60)+60)%60; return (""+h).padStart(2,"0")+":"+(""+m).padStart(2,"0"); }
+function tkey(t){ var s=fmtTime(t); if(!s) return 1e9; var a=s.split(":"); return (parseInt(a[0])||0)*60+(parseInt(a[1])||0); }
+function roundLabel(round,numRounds){ if(String(round)==="BRONZE") return "Perebutan Juara 3"; var r=parseInt(round), fe=numRounds-r; if(fe===0) return "Final"; if(fe===1) return "Semifinal"; if(fe===2) return "Perempat Final"; if(fe===3) return "16 Besar"; return "Babak "+r; }
+
+function resolveCourt(){
+  var u=new URL(location.href);
+  var n=u.searchParams.get("n")||u.searchParams.get("court");
+  if(!n){ var m=/\/tscore\/(\d+)/.exec(location.pathname); if(m) n=m[1]; }
+  return String(n||"1");
+}
+async function resolveEvent(){
+  var u=new URL(location.href); var e=u.searchParams.get("e"); if(e) return e;
+  try{ var r=await api("settings"); if(r.settings&&r.settings.liveEventId) return r.settings.liveEventId; }catch(_){}
+  try{ var ev=await api("tournament/events"); var list=ev.events||[]; if(!list.length) return "";
+    var today=new Date().toISOString().slice(0,10);
+    var td=list.filter(function(x){return String(x.date||"").slice(0,10)===today;}); if(td.length) return td[0].eventId;
+    return list.slice().sort(function(a,b){return String(b.createdAt||"").localeCompare(String(a.createdAt||""));})[0].eventId;
+  }catch(_){ return ""; }
+}
+
+// Flatten this court's matches across categories (group + playoff).
+function flatten(payload, court){
+  var out=[];
+  (payload.categories||[]).forEach(function(cat){
+    var clabel = catLabel(cat.category)+(cat.level?(" "+(LEVEL[cat.level]||cat.level)):"");
+    var teamNameOf=function(eid){ var e=cat.entrants&&cat.entrants[eid]; return (e&&e.teamName?String(e.teamName).trim():"")||""; };
+    var tennisCfg = cat.tennisCfg||null, scoreMode=cat.scoreMode||"single";
+    (cat.schedule||[]).forEach(function(m){ if(String(m.court)!==String(court)) return;
+      out.push({ kind:"group", stage:"GROUP", tid:cat.tournamentId, cat:clabel, matchId:m.matchId, court:m.court, slot:m.slot||0, time:m.time,
+        label:"Grup "+(m.groupLabel||""), nameA:m.teamA, nameB:m.teamB, teamNameA:teamNameOf(m.entrantA), teamNameB:teamNameOf(m.entrantB),
+        status:m.status, scoreMode:scoreMode, tennisCfg:tennisCfg, points:m.points||null, sets:m.sets||"" });
+    });
+    (cat.playoff||[]).forEach(function(b){
+      var push=function(m,slot,label){ if(!m||!m.entrantA||!m.entrantB) return; if(String(m.court)!==String(court)) return;
+        out.push({ kind:"playoff", stage:"PLAYOFF", tid:cat.tournamentId, cat:clabel, matchId:m.matchId, court:m.court, slot:slot, time:m.time,
+          label:label, nameA:m.teamA, nameB:m.teamB, teamNameA:teamNameOf(m.entrantA), teamNameB:teamNameOf(m.entrantB),
+          status:m.status, scoreMode:scoreMode, tennisCfg:tennisCfg, points:m.points||null, sets:m.sets||"" }); };
+      (b.rounds||[]).forEach(function(r){ (r.matches||[]).forEach(function(m){ push(m,(parseInt(m.round)||0)*100+(m.idx||0), roundLabel(m.round,b.numRounds)); }); });
+      if(b.bronze) push(b.bronze, 99999, "Perebutan Juara 3");
+    });
+  });
+  out.sort(function(a,b){ return tkey(a.time)-tkey(b.time) || (a.slot-b.slot); });
+  return out;
+}
+
+async function boot(){
+  state.court = resolveCourt();
+  $("courtBadge").textContent = "COURT "+state.court;
+  state.eventId = await resolveEvent();
+  if(!state.eventId){ showMessage("Belum ada event aktif.","Buat & jadwalkan event dulu di engine."); return; }
+  await loadFeed();
+  // auto-select the first un-finished match for this court; else show picker
+  var next = state.matches.find(function(m){ return m.status!=="DONE"; }) || state.matches[0];
+  if(next) selectMatch(next.matchId); else showMessage("Tidak ada match di court "+state.court,"Cek jadwal / nomor court.");
+}
+
+async function loadFeed(){
+  var payload = await api("tournament/event/"+encodeURIComponent(state.eventId)+"/public?live=1");
+  state.eventName = (payload.event&&payload.event.name)||"";
+  var cn = (payload.event&&payload.event.courtNames)||{};
+  if(cn[String(state.court)]){ $("courtBadge").textContent = cn[String(state.court)]; }
+  state.matches = flatten(payload, state.court);
+}
+
+/* ---------- match selection + state load ---------- */
+function lskey(mid){ return "tp_tennis_"+mid; }
+async function selectMatch(mid){
+  var m = state.matches.find(function(x){ return x.matchId===mid; });
+  if(!m) return;
+  state.cur = m;
+  closePicker();
+  // need a tennis config: category's, or ask inline
+  var cfg = m.tennisCfg;
+  if(!cfg){ showConfig(m); return; }
+  // load existing state: prefer feed points, else dedicated GET, else local, else new
+  var loaded = m.points || null;
+  if(!loaded){ try{ var r=await api("tournament/match/"+encodeURIComponent(mid)+"/points"); loaded=r.state||null; }catch(_){ } }
+  if(!loaded){ try{ var ls=localStorage.getItem(lskey(mid)); if(ls) loaded=JSON.parse(ls); }catch(_){ } }
+  state.s = loaded ? TennisEngine.rehydrate(loaded) : TennisEngine.newMatch(cfg);
+  if(!loaded && m.sets){ /* seed games display from any legacy sets detail? keep fresh */ }
+  showScorer(); renderScorer();
+}
+
+/* ---------- rendering ---------- */
+function teamName(side){ var m=state.cur; if(!m) return "—"; var tn = side==="A"?m.teamNameA:m.teamNameB; return tn || (side==="A"?m.nameA:m.nameB) || (side==="A"?"Tim A":"Tim B"); }
+function teamSub(side){ var m=state.cur; if(!m) return ""; var tn=side==="A"?m.teamNameA:m.teamNameB; var players=side==="A"?m.nameA:m.nameB; return tn?players:""; }
+
+function setsCells(side, v){
+  var cells=[]; var done=v.completedSets.length;
+  v.completedSets.forEach(function(p,i){ var g=side==="A"?p[0]:p[1], og=side==="A"?p[1]:p[0]; cells.push('<span class="scell'+(g>og?' won':'')+'">'+g+'</span>'); });
+  if(!v.done){ var cg=side==="A"?v.gamesA:v.gamesB; cells.push('<span class="scell cur">'+cg+'</span>'); }
+  return cells.join("");
+}
+
+function renderScorer(){
+  var m=state.cur, s=state.s; if(!m||!s) return;
+  var v=TennisEngine.view(s);
+  $("matchCat").textContent = m.cat+" · "+m.label+(m.time?(" · "+fmtTime(m.time)):"");
+  $("nmAB").textContent=teamName("A"); $("nmBB").textContent=teamName("B");
+  $("nmAL").textContent=teamName("A"); $("nmBL").textContent=teamName("B");
+  $("subAL").textContent=teamSub("A"); $("subBL").textContent=teamSub("B");
+  $("setsA").innerHTML=setsCells("A",v); $("setsB").innerHTML=setsCells("B",v);
+  // points
+  var pA=$("ptA"), pB=$("ptB");
+  pA.textContent=v.ptA; pB.textContent=v.ptB;
+  pA.className="pt"+(v.inTiebreak?" tb":(v.golden?" gp":(v.ptA==="Ad"?" ad":"")));
+  pB.className="pt"+(v.inTiebreak?" tb":(v.golden?" gp":(v.ptB==="Ad"?" ad":"")));
+  // serve
+  $("rowA").classList.toggle("serve", v.server==="A" && !v.done);
+  $("rowB").classList.toggle("serve", v.server==="B" && !v.done);
+  // mid status
+  var mid=$("bmid"), txt=$("bmidTxt");
+  mid.classList.toggle("gold", v.golden);
+  var ruleName = {adv:"Advantage",golden:"Golden point",star:"Star point"}[s.cfg.gameRule]||"";
+  if(v.done){ txt.innerHTML="✓ <b>SELESAI</b> · "+esc(teamName(v.winner))+" menang "+v.setsWon.A+"–"+v.setsWon.B; }
+  else if(v.inTiebreak){ txt.innerHTML="<b>TIE-BREAK</b> · first to "+s.cfg.tiebreakTo; }
+  else if(v.golden){ var pips=""; if(s.cfg.gameRule==="star"){ pips='<span class="deuce"><span class="dpip on"></span><span class="dpip on"></span><span class="dpip gold"></span></span>'; } txt.innerHTML="⚡ <b>GOLDEN POINT</b>"+pips+" · 1 poin penentu"; }
+  else if(v.deuceCount>0 && s.cfg.gameRule==="star"){ var dp=""; for(var i=0;i<3;i++) dp+='<span class="dpip'+(i<v.deuceCount?" on":"")+'"></span>'; txt.innerHTML="DEUCE <span class=\"deuce\">"+dp+"</span> · "+ruleName; }
+  else { txt.innerHTML = ruleName+" · "+(s.cfg.sets===3?"Best of 3":"1 set")+" ke "+s.cfg.gamesPerSet; }
+  // tap buttons: golden -> "GAME", done -> disabled
+  var gA=$("tapA"), gB=$("tapB");
+  gA.classList.toggle("game", v.golden); gB.classList.toggle("game", v.golden);
+  gA.classList.toggle("disabled", v.done); gB.classList.toggle("disabled", v.done);
+  $("plusA").textContent = v.golden ? "GAME →" : "+ POIN";
+  $("plusB").textContent = v.golden ? "GAME →" : "+ POIN";
+  $("undoBtn").classList.toggle("hide", !(s.hist&&s.hist.length));
+  $("doneBtn").classList.toggle("hide", !v.done);
+  $("resetBtn").classList.toggle("hide", v.done);
+}
+
+/* ---------- actions ---------- */
+// Touch taps always count (as fast as tapped); the synthesized mouse click that
+// follows a touch is ignored for ~600ms so one physical tap = one point. On
+// desktop (no touch) only the click path runs.
+var _lastTouch=0;
+function doTap(side){ var s=state.s; if(!s||s.done) return; TennisEngine.applyPoint(s, side); afterChange(); }
+function tapTouch(side,ev){ if(ev){ ev.preventDefault(); } _lastTouch=Date.now(); doTap(side); }
+function tapClick(side){ if(Date.now()-_lastTouch<600) return; doTap(side); }
+function doUndo(){ if(!state.s) return; TennisEngine.undo(state.s); afterChange(); }
+function doReset(){ if(!state.cur) return; if(!confirm("Reset skor match ini ke 0?")) return; state.s=TennisEngine.newMatch(state.cur.tennisCfg||state.s.cfg); afterChange(); }
+function afterChange(){ saveLocal(); renderScorer(); scheduleSync(); }
+
+function saveLocal(){ try{ localStorage.setItem(lskey(state.cur.matchId), JSON.stringify(TennisEngine.forSend(state.s))); }catch(_){ } }
+
+/* ---------- server sync (debounced + retry) ---------- */
+var _syncT=null, _syncing=false, _dirty=false;
+function setSync(cls,txt){ var el=$("syncInd"); el.className="ic sync"+(cls?(" "+cls):""); el.textContent=txt; }
+function scheduleSync(){ _dirty=true; setSync("pending","● menyimpan…"); clearTimeout(_syncT);
+  var delay = state.s.done ? 0 : 400;
+  _syncT=setTimeout(pushSync, delay);
+}
+async function pushSync(){ if(_syncing){ return; } if(!state.cur||!state.s) return; _syncing=true; _dirty=false;
+  var m=state.cur, s=state.s;
+  var body={ matchId:m.matchId, tournamentId:m.tid, stage:m.stage, playoff:(m.stage==="PLAYOFF"),
+    state:TennisEngine.forSend(s), score:TennisEngine.bigScore(s) };
+  try{
+    await api("tournament/match/points",{method:"PUT",body:body});
+    _syncing=false;
+    if(_dirty){ pushSync(); } else { setSync("","● tersimpan"); }
+  }catch(e){ _syncing=false; setSync("err","● gagal — ulang"); setTimeout(function(){ if(_dirty||true) pushSync(); }, 4000); }
+}
+
+/* ---------- views ---------- */
+function showScorer(){ $("scorer").classList.remove("hide"); $("picker").classList.add("hide"); }
+function showMessage(title,sub){ $("scorer").classList.add("hide"); var p=$("picker"); p.classList.remove("hide"); $("pkTitle").textContent=title; $("pkSub").textContent=sub||""; $("pkBody").innerHTML='<p class="empty">'+esc(sub||"")+'</p>'; }
+function openPicker(){ renderPicker(); $("picker").classList.remove("hide"); }
+function closePicker(){ $("picker").classList.add("hide"); if(state.s) $("scorer").classList.remove("hide"); }
+function renderPicker(){
+  $("pkTitle").textContent="Pilih pertandingan — Court "+state.court;
+  $("pkSub").textContent=esc(state.eventName);
+  if(!state.matches.length){ $("pkBody").innerHTML='<p class="empty">Belum ada match terjadwal di court ini.</p>'; return; }
+  $("pkBody").innerHTML = state.matches.map(function(m){
+    var st = m.status==="DONE" ? '<span class="mst done">selesai</span>' : (m.points&&!m.points.done&&(m.points.completedSets&&m.points.completedSets.length||m.points.gamesA||m.points.gamesB||m.points.ptA||m.points.ptB) ? '<span class="mst live">berjalan</span>' : '<span class="mst">belum</span>');
+    var nmA=(m.teamNameA||m.nameA||"Tim A"), nmB=(m.teamNameB||m.nameB||"Tim B");
+    return '<button class="mitem" onclick="selectMatch(\''+m.matchId+'\')"><span class="mt">'+(m.time?fmtTime(m.time):"—")+'</span><span class="mn"><b>'+esc(nmA)+' vs '+esc(nmB)+'</b><span>'+esc(m.cat)+' · '+esc(m.label)+'</span></span>'+st+'</button>';
+  }).join("");
+}
+
+/* ---------- inline config (when category has no tennis rule yet) ---------- */
+var _cfgDraft={ sets:1, gamesPerSet:6, gameRule:"golden" };
+function showConfig(m){
+  $("scorer").classList.add("hide"); var p=$("picker"); p.classList.remove("hide");
+  $("pkTitle").textContent="Atur aturan tennis — "+esc(m.cat);
+  $("pkSub").textContent="Kategori ini belum punya aturan skor kecil. Pilih sekali; berlaku untuk semua match kategori ini.";
+  _cfgDraft={ sets:1, gamesPerSet:6, gameRule:"golden" };
+  $("pkBody").innerHTML =
+    '<div class="cfgbar">'
+    + fld("Jumlah set","sets",[["1 set",1],["Best of 3",3]])
+    + fld("Game per set","gamesPerSet",[["4",4],["6",6]])
+    + fld("Aturan game","gameRule",[["Advantage","adv"],["Golden","golden"],["Star","star"]])
+    + '<button class="go" onclick="saveConfig(\''+m.tid+'\')">Mulai scoring →</button>'
+    + '</div>'
+    + '<p class="cfghint"><b>Advantage</b>: deuce normal (harus unggul 2). <b>Golden</b>: 40–40 langsung poin penentu. <b>Star</b>: boleh deuce 2×, deuce ke-3 jadi golden.</p>';
+  syncSeg();
+}
+function fld(label,key,opts){ return '<div class="fld"><label>'+label+'</label><div class="seg" data-key="'+key+'">'+opts.map(function(o){ return '<button onclick="pickCfg(\''+key+'\',\''+o[1]+'\')" data-v="'+o[1]+'">'+o[0]+'</button>'; }).join("")+'</div></div>'; }
+function pickCfg(key,val){ var v=(key==="gameRule")?val:parseInt(val); _cfgDraft[key]=v; syncSeg(); }
+function syncSeg(){ document.querySelectorAll('.seg').forEach(function(seg){ var key=seg.getAttribute("data-key"); seg.querySelectorAll("button").forEach(function(b){ b.classList.toggle("on", String(_cfgDraft[key])===String(b.getAttribute("data-v"))); }); }); }
+async function saveConfig(tid){
+  var cfg={ sets:_cfgDraft.sets, gamesPerSet:_cfgDraft.gamesPerSet, tiebreak:true, winByTwoGames:true, gameRule:_cfgDraft.gameRule };
+  try{ await api("tournament/"+encodeURIComponent(tid)+"/tennis-config",{method:"POST",body:{config:cfg}}); }catch(e){ toast("Gagal simpan aturan",true); return; }
+  // apply to this + all matches of the category in memory
+  state.matches.forEach(function(m){ if(m.tid===tid) m.tennisCfg=cfg; });
+  toast("Aturan tersimpan");
+  selectMatch(state.cur.matchId);
+}
+
+/* prevent accidental scroll / zoom during scoring */
+document.addEventListener("gesturestart", function(e){ e.preventDefault(); });
+// If the marshal backgrounds or closes the page before the debounce fires, flush
+// the pending state with a keepalive request so no point is lost.
+function flushBeacon(){ if(!_dirty||!state.cur||!state.s) return; _dirty=false;
+  try{ fetch(BASE+"/tournament/match/points",{ method:"PUT", headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({ matchId:state.cur.matchId, tournamentId:state.cur.tid, stage:state.cur.stage, playoff:(state.cur.stage==="PLAYOFF"), state:TennisEngine.forSend(state.s), score:TennisEngine.bigScore(state.s) }), keepalive:true }); }catch(_){ }
+}
+window.addEventListener("pagehide", flushBeacon);
+document.addEventListener("visibilitychange", function(){ if(document.visibilityState==="hidden") flushBeacon(); });
+
+boot().catch(function(e){ console.error(e); showMessage("Gagal memuat","Coba muat ulang halaman."); });
+</script>
+</body>
+</html>

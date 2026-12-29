@@ -882,6 +882,15 @@ const netlifyHandler = async (event) => {
     if (path === "tournament/match" && method === "PUT") return await tUpdateMatchScore(body);
     if (path === "tournament/playoff/match" && method === "PUT") return await tUpdatePlayoffScore(body);
     if (path === "tournament/match/meta" && method === "PUT") return await tUpdateMatchMeta(body);
+    // Tennis (point-by-point) scoring — live state + per-category rule config. Additive;
+    // big score still persists through the existing tournament/match contract.
+    if (path === "tournament/match/points" && method === "PUT") return await tSaveMatchPoints(body);
+    if (path.startsWith("tournament/match/") && path.endsWith("/points") && method === "GET") {
+      return await tGetMatchPoints(decodeURIComponent(path.replace("tournament/match/", "").replace("/points", "")));
+    }
+    if (path.startsWith("tournament/") && path.endsWith("/tennis-config") && method === "POST") {
+      return await tSetTennisConfig(decodeURIComponent(path.replace("tournament/", "").replace("/tennis-config", "")), body);
+    }
     if (path.startsWith("tournament/event/") && path.endsWith("/remap-courts") && method === "POST") {
       return await tRemapCourts(decodeURIComponent(path.replace("tournament/event/", "").replace("/remap-courts", "")), body);
     }
@@ -4236,7 +4245,9 @@ function normRankMode(m) { return String(m || "").toLowerCase().trim() === "poin
 // "bo3" (best-of-3 set). Di mode bo3 scoreA/scoreB menyimpan JUMLAH SET yang dimenangkan
 // (0/1/2) — jadi winner, status DONE, dan standings (wins → selisih set) tetap pakai
 // logika yang sama; rincian game per set disimpan terpisah (Settings: sets_<matchId>).
-function normScoreMode(m) { return String(m || "").toLowerCase().trim() === "bo3" ? "bo3" : "single"; }
+function normScoreMode(m) { const s = String(m || "").toLowerCase().trim(); return s === "bo3" ? "bo3" : (s === "tennis" ? "tennis" : "single"); }
+// Parse a per-category tennis config blob (tennis_<tid> in Settings). Null if unset/invalid.
+function parseTennisCfg(v) { try { const o = JSON.parse(v || ""); return o && typeof o === "object" ? o : null; } catch (e) { return null; } }
 // Mode pemisah seri (tiebreak), dipilih saat setup turnamen:
 //   "pd"  (default, "lama")  → seri: head-to-head (semua ukuran) → PD → PF → PA
 //   "pct" ("persentase", dokumen) → seri 2 pair: head-to-head; seri 3+ pair: % game → PD → PF → PA
@@ -4435,6 +4446,59 @@ async function tUpdateMatchScore(body) {
     if (!autoPlayoffGenerated) { try { await maybeAutoReseedPlayoff(sheets, row[0]); } catch (e) { /* best-effort */ } }
   }
   return respond(200, { success: true, status: row[14], winner, autoPlayoffGenerated });
+}
+
+// ==============================================================
+// TENNIS (point-by-point) SCORING — live state + per-category rule
+// Fully additive: the live game/point state is stashed as a Settings key
+// (pts_<matchId>, JSON) and the per-category rule as tennis_<tid>. The "big
+// score" (sets won + per-set games) still flows through the existing
+// tournament/match contract, so standings/bracket/ELO are untouched.
+// ==============================================================
+async function tGetMatchPoints(matchId) {
+  matchId = String(matchId || "").trim();
+  if (!matchId) return respond(400, { error: "matchId required" });
+  const sheets = getSheets();
+  const map = await readRankModes(sheets);
+  let state = null;
+  try { const raw = map["pts_" + matchId]; state = raw ? JSON.parse(raw) : null; } catch (e) { state = null; }
+  return respond(200, { matchId, state }, { "Cache-Control": "no-store" });
+}
+// Store the full client-computed engine state, and (when the client sends a
+// derived score) mirror it into the match row via the existing contract. While
+// the match is still live we only refresh the per-set detail (sets_<matchId>) and
+// leave the row SCHEDULED; on completion we finalise scoreA/scoreB = sets won.
+async function tSaveMatchPoints(body) {
+  const matchId = String((body && body.matchId) || "").trim();
+  if (!matchId) return respond(400, { error: "matchId required" });
+  if (!body || body.state === undefined) return respond(400, { error: "state required" });
+  try { await setSetting({ key: "pts_" + matchId, value: JSON.stringify(body.state) }); } catch (e) {}
+  const sc = body.score;
+  if (sc && typeof sc === "object") {
+    const isPlayoff = body.playoff === true || String(body.stage || "").toUpperCase() === "PLAYOFF";
+    try {
+      if (sc.done) {
+        const upd = { matchId, tournamentId: body.tournamentId, scoreA: sc.scoreA, scoreB: sc.scoreB, setsDetail: sc.setsDetail };
+        if (isPlayoff) await tUpdatePlayoffScore(upd); else await tUpdateMatchScore(upd);
+      } else {
+        // Live, not finished: keep the row SCHEDULED, just refresh the per-set detail.
+        await setSetting({ key: "sets_" + matchId, value: String(sc.setsDetail || "") });
+      }
+    } catch (e) { /* best-effort; the pts_ blob is already saved */ }
+  }
+  return respond(200, { success: true, matchId, done: !!(sc && sc.done) });
+}
+// Opt a category into tennis scoring and store its rule config (sets, gamesPerSet,
+// tiebreak, gameRule: adv|golden|star). scoreMode_<tid> flips to "tennis".
+async function tSetTennisConfig(tid, body) {
+  tid = String(tid || "").trim();
+  if (!tid) return respond(400, { error: "tournamentId required" });
+  const cfg = (body && body.config && typeof body.config === "object") ? body.config : {};
+  try {
+    await setSetting({ key: "tennis_" + tid, value: JSON.stringify(cfg) });
+    await setSetting({ key: "scoreMode_" + tid, value: "tennis" });
+  } catch (e) {}
+  return respond(200, { success: true, tournamentId: tid, config: cfg });
 }
 
 // ==============================================================
@@ -5884,15 +5948,16 @@ async function tUpdatePlayoffScore(body) {
   return respond(200, { success: true, status: row[14], winner, cascaded: changed.size - 1 });
 }
 // Pure view-builder: given mapped PLAYOFF matches + a name(entrantId) fn -> brackets array.
-function playoffBracketsView(all, nm, setsOf) {
+function playoffBracketsView(all, nm, setsOf, pointsOf) {
   if (!all.length) return [];
   const sets = (mid) => (typeof setsOf === "function" ? (setsOf(mid) || "") : "");
+  const pts = (mid) => (typeof pointsOf === "function" ? (pointsOf(mid) || null) : null);
   const tiers = [...new Set(all.map((m) => m.bracket))];
   return tiers.map((tier) => {
     const tm = all.filter((m) => m.bracket === tier);
     const numRounds = Math.max(0, ...tm.filter((m) => /^\d+$/.test(String(m.round))).map((m) => parseInt(m.round)));
     const nQual = tm.filter((m) => parseInt(m.round) === 1).reduce((n, m) => n + (m.entrantA ? 1 : 0) + (m.entrantB ? 1 : 0), 0);
-    const view = (m) => ({ matchId: encMatchId(m.matchId, m._row), round: m.round, idx: m.slot, court: m.court, time: m.time, date: m.date || "", teamA: nm(m.entrantA), teamB: nm(m.entrantB), entrantA: m.entrantA, entrantB: m.entrantB, scoreA: m.scoreA, scoreB: m.scoreB, winner: m.winner, status: m.status, updatedAt: m.updatedAt || "", sets: sets(m.matchId) });
+    const view = (m) => ({ matchId: encMatchId(m.matchId, m._row), round: m.round, idx: m.slot, court: m.court, time: m.time, date: m.date || "", teamA: nm(m.entrantA), teamB: nm(m.entrantB), entrantA: m.entrantA, entrantB: m.entrantB, scoreA: m.scoreA, scoreB: m.scoreB, winner: m.winner, status: m.status, updatedAt: m.updatedAt || "", sets: sets(m.matchId), points: pts(m.matchId) });
     const rounds = [];
     for (let rr = 1; rr <= numRounds; rr++) rounds.push({ round: rr, matches: tm.filter((m) => parseInt(m.round) === rr).sort((a, b) => a.slot - b.slot).map(view) });
     const bronzeM = tm.find((m) => String(m.round) === "BRONZE");
@@ -6037,6 +6102,10 @@ async function tPublicEvent(eventId, opts) {
     const groupMatches = tMatches.filter((m) => m.stage === "GROUP");
     const rankMode = rankModeFor(rankModes, tid), tieMode = tieModeFor(rankModes, tid), scoreMode = scoreModeFor(rankModes, tid);
     const setsOf = (mid) => rankModes["sets_" + mid] || "";
+    // Tennis mode: per-category rule config + live point-state blob per match (both
+    // additive Settings keys). pointsOf is null for non-tennis / un-started matches.
+    const tennisCfg = scoreMode === "tennis" ? parseTennisCfg(rankModes["tennis_" + tid]) : null;
+    const pointsOf = (mid) => { const raw = rankModes["pts_" + mid]; if (!raw) return null; try { return JSON.parse(raw); } catch (e) { return null; } };
     const groups = [...members.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([label, ids]) => ({
       label,
       standings: computeGroupStandings(groupMatches.filter((m) => m.groupLabel === label), ids, rankMode, tieMode)
@@ -6046,8 +6115,9 @@ async function tPublicEvent(eventId, opts) {
       matchId: m.matchId, court: m.court, slot: m.slot, time: m.time, date: m.date || "", groupLabel: m.groupLabel,
       entrantA: m.entrantA, entrantB: m.entrantB, teamA: nm(m.entrantA), teamB: nm(m.entrantB),
       scoreA: m.scoreA, scoreB: m.scoreB, winner: m.winner, status: m.status, updatedAt: m.updatedAt || "", sets: setsOf(m.matchId),
+      points: pointsOf(m.matchId),
     }));
-    const playoff = playoffBracketsView(tMatches.filter((m) => m.stage === "PLAYOFF"), nm, setsOf);
+    const playoff = playoffBracketsView(tMatches.filter((m) => m.stage === "PLAYOFF"), nm, setsOf, pointsOf);
     // Keep the public board as a nameless simulation until the group stage is
     // complete: real team names only appear once EVERY group match is scored, so
     // seeds are final. Until then, spectators see a placeholder projection.
@@ -6091,7 +6161,7 @@ async function tPublicEvent(eventId, opts) {
     }
     return {
       tournamentId: tid, category: t[2], level: t[3], format: t[4], status: t[7],
-      advancersPerGroup: parseInt(t[6]) || 2, topOverall: parseInt(t[10]) || 0, rankMode, tieMode, scoreMode, entrants, groups, schedule,
+      advancersPerGroup: parseInt(t[6]) || 2, topOverall: parseInt(t[10]) || 0, rankMode, tieMode, scoreMode, tennisCfg, entrants, groups, schedule,
       playoff: playoffPublic, playoffProjection, groupComplete, qualifyPanel,
     };
   });
